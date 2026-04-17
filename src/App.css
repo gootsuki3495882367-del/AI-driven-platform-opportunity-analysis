@@ -1,0 +1,138 @@
+.app-container {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  background: #f8fafc;
+}
+
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.app-header {
+  padding: 16px 32px;
+  background: white;
+  border-bottom: 1px solid rgba(0, 132, 61, 0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 10;
+  flex-shrink: 0;
+}
+
+.header-title h1 {
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: var(--accent-primary);
+}
+
+.status-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.lang-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.lang-btn {
+  background: transparent;
+  border: none;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.2s;
+}
+
+.lang-btn.active {
+  background: white;
+  color: var(--accent-primary);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.lang-selector .divider {
+  width: 1px;
+  height: 12px;
+  background: #cbd5e1;
+}
+
+.platform-pills {
+  display: flex;
+  gap: 8px;
+}
+
+.platform-pill {
+  font-size: 0.65rem;
+  font-weight: 700;
+  background: #f1f5f9;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+}
+
+.binary-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  padding: 24px;
+  gap: 24px;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.station-column {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
+/* Animations */
+.animate-pulse-green {
+  animation: pulse-green 2s infinite;
+}
+
+@keyframes pulse-green {
+  0% { box-shadow: 0 0 0 0 rgba(0, 132, 61, 0.4); }
+  70% { box-shadow: 0 0 0 10px rgba(0, 132, 61, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 132, 61, 0); }
+}
+
+@media (max-width: 1200px) {
+  .binary-layout {
+    grid-template-columns: 1fr 1fr;
+  }
+}

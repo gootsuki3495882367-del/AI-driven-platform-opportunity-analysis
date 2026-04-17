@@ -1,0 +1,101 @@
+import React, { useState, useEffect } from 'react';
+import DetectionStation from './components/DetectionStation';
+import IntelligenceAgent from './components/IntelligenceAgent';
+import Sidebar from './components/Sidebar';
+import SegmentationModel from './components/SegmentationModel';
+import OpportunityMatrix from './components/OpportunityMatrix';
+import './App.css';
+
+function App() {
+  const [lang, setLang] = useState('en');
+  const [alerts, setAlerts] = useState([]);
+  const [activeAlert, setActiveAlert] = useState(null);
+  const [stats, setStats] = useState({
+    sales: 42800,
+    marketShare: 18.5,
+    competitorGap: -1.2,
+    sentiment: 92,
+    activePlatforms: ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
+  });
+
+  const triggerAnomaly = (alert) => {
+    setAlerts(prev => [alert, ...prev].slice(0, 5));
+    setActiveAlert(alert);
+  };
+
+  const t = {
+    en: {
+      title: "CP GROCERY INTELLIGENCE",
+      status: "OMNI-CHANNEL OPPORTUNITY MONITORING",
+      lang: "ZH",
+      platforms: {
+        Freshippo: "Freshippo",
+        Dingdong: "Dingdong",
+        Metro: "Metro",
+        Aldi: "Aldi"
+      }
+    },
+    zh: {
+      title: "正大生鲜市场智能",
+      status: "全渠道机会实时监控",
+      lang: "EN",
+      platforms: {
+        Freshippo: "盒马",
+        Dingdong: "叮咚买菜",
+        Metro: "麦德龙",
+        Aldi: "奥乐齐"
+      }
+    }
+  }[lang];
+
+  return (
+    <div className="app-container">
+      <Sidebar stats={stats} lang={lang} />
+      <main className="main-content">
+        <header className="app-header">
+          <div className="header-title">
+            <h1 className="glow-text-primary">{t.title}</h1>
+            <span className="status-badge">
+              <span className="dot animate-pulse-green"></span> 
+              {t.status}
+            </span>
+          </div>
+          <div className="user-profile">
+            <div className="header-actions">
+              <div className="lang-selector">
+                <button className={`lang-btn ${lang === 'en' ? 'active' : ''}`} onClick={() => setLang('en')}>EN</button>
+                <div className="divider"></div>
+                <button className={`lang-btn ${lang === 'zh' ? 'active' : ''}`} onClick={() => setLang('zh')}>中文</button>
+              </div>
+              <div className="platform-pills">
+                {stats.activePlatforms.map(p => (
+                  <span key={p} className="platform-pill">{t.platforms[p] || p}</span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </header>
+        
+        <div className="binary-layout">
+          <div className="station-column">
+            <DetectionStation 
+              stats={stats} 
+              alerts={alerts} 
+              onTriggerAnomaly={triggerAnomaly} 
+              lang={lang}
+            />
+            <OpportunityMatrix activeAlert={activeAlert} lang={lang} />
+            <SegmentationModel lang={lang} />
+          </div>
+          <IntelligenceAgent 
+            activeAlert={activeAlert} 
+            setActiveAlert={setActiveAlert}
+            lang={lang}
+          />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default App;
