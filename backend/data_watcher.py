@@ -1,12 +1,18 @@
 import time
 import json
 import os
+import threading
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
+from db_manager import log_incident, update_incident_suggestions
 
 # --- CONFIGURATION ---
 WATCH_DIRECTORY = "./backend/data_source"
-LOG_FILE = "./backend/logs/ingestion.log"
+LOG_DIR = "./backend/logs"
+LOG_FILE = f"{LOG_DIR}/ingestion.log"
+
+if not os.path.exists(LOG_DIR):
+    os.makedirs(LOG_DIR)
 THRESHOLDS = {
     "price_change_pct": 0.10,  # 10%
     "sentiment_drop": 5,        # 5 points
@@ -28,15 +34,20 @@ class DataHandler(FileSystemEventHandler):
 
     def process_data(self, file_path):
         try:
+            # Wait briefly to ensure file is fully written before reading
+            time.sleep(0.1)
             with open(file_path, 'r') as f:
                 data = json.load(f)
             
+            # Use raw_data if it exists, otherwise use root fields for dimension mapping
+            raw_data = data.get("raw_data", data)
+
             # 4-Dimension Mapping Simulation
             dimensions = {
-                "Price": data.get("price", 0),
-                "Inventory": data.get("inventory", 100),
-                "Trend": data.get("sales_trend", 0),
-                "Competitor": data.get("competitor_price", 0)
+                "Price": raw_data.get("cp_price", raw_data.get("price", 0)),
+                "Inventory": raw_data.get("stock_level", raw_data.get("inventory", 100)),
+                "Trend": raw_data.get("sales_trend", 0),
+                "Competitor": raw_data.get("comp_price", raw_data.get("competitor_price", 0))
             }
             
             log_event(f"Data Mapped: {dimensions}")
@@ -52,26 +63,55 @@ class DataHandler(FileSystemEventHandler):
             if dimensions["Inventory"] < THRESHOLDS["inventory_low"]:
                 trigger_reason.append(f"Inventory CRITICAL: {dimensions['Inventory']} units left")
 
-            if trigger_reason:
-                self.trigger_agent(dimensions, trigger_reason)
+            # Log to DB directly
+            incident_id = log_incident(data)
+            log_event(f"Incident logged to DB with ID: {incident_id}")
+
+            if trigger_reason or data.get("severity") in ["Critical", "High"]:
+                self.trigger_agent(incident_id, data, dimensions, trigger_reason)
             else:
                 log_event("Status: Normal. No agent intervention required.")
                 
         except Exception as e:
             log_event(f"Error processing file: {str(e)}")
 
-    def trigger_agent(self, dimensions, reasons):
+    def trigger_agent(self, incident_id, data, dimensions, reasons):
         log_event("!!! AGENT TRIGGER ACTIVATED !!!")
         log_event(f"REASONING: {', '.join(reasons)}")
-        # In a real app, this would send a webhook or update a shared database/state
-        trigger_payload = {
-            "status": "ALERT",
-            "dimensions": dimensions,
-            "reasons": reasons,
-            "timestamp": time.time()
-        }
-        with open("./backend/logs/agent_trigger.json", "w") as f:
-            json.dump(trigger_payload, f)
+
+        # Start AI Pre-analysis Worker
+        if data.get("severity") == "Critical":
+            worker = threading.Thread(target=self.generate_pre_analysis, args=(incident_id, data))
+            worker.start()
+
+    def generate_pre_analysis(self, incident_id, data):
+        log_event(f"Worker started pre-analysis for Critical incident {incident_id}")
+        time.sleep(1) # Simulate LLM processing time
+
+        # In a full implementation, this would call the LLM to generate suggestions based on RAG.
+        # For this scope, we generate mock dynamic suggestions based on the incident type.
+        suggestions = []
+        if data.get("type", "").lower() == "pricing deviation":
+             suggestions = [
+                {"id": "S1", "title": "Match Competitor Price", "desc": f"Lower price to {data.get('raw_data', {}).get('comp_price', 'parity')} to match competitor.", "pros": "Regain market share", "cons": "Lower margin"},
+                {"id": "S2", "title": "Bundle Promotion", "desc": "Offer buy-1-get-1 to offset price perception.", "pros": "Move inventory quickly", "cons": "Complex logistics"},
+                {"id": "S3", "title": "Maintain Price", "desc": "Hold firm on price, highlighting premium quality.", "pros": "Maintain margins", "cons": "Potential sales drop"}
+             ]
+        elif data.get("type", "").lower() == "stock out risk":
+            suggestions = [
+                {"id": "S1", "title": "Expedite Restock", "desc": "Send emergency shipment from regional hub.", "pros": "Avoid stockout", "cons": "High transport cost"},
+                {"id": "S2", "title": "Halt Promotions", "desc": "Immediately stop all active promotions to slow sales.", "pros": "Extend current inventory", "cons": "Customer dissatisfaction"},
+                {"id": "S3", "title": "Substitute SKU", "desc": "Promote a similar available product instead.", "pros": "Maintain category sales", "cons": "Requires marketing pivot"}
+            ]
+        else:
+            suggestions = [
+                {"id": "S1", "title": "Monitor Closely", "desc": "Increase tracking frequency to hourly.", "pros": "More data", "cons": "No immediate action"},
+                {"id": "S2", "title": "Regional Alert", "desc": "Notify regional manager for manual review.", "pros": "Human insight", "cons": "Slower response"},
+                {"id": "S3", "title": "Standard Review", "desc": "Add to weekly review queue.", "pros": "Low effort", "cons": "May miss opportunity"}
+            ]
+
+        update_incident_suggestions(incident_id, suggestions)
+        log_event(f"Worker updated incident {incident_id} with pre-analyzed suggestions.")
 
 if __name__ == "__main__":
     if not os.path.exists(WATCH_DIRECTORY):

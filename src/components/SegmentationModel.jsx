@@ -2,7 +2,7 @@ import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Users, Target, UserPlus } from 'lucide-react';
 
-const SegmentationModel = ({ lang }) => {
+const SegmentationModel = ({ lang, dynamicData }) => {
   const t = {
     en: {
       title: "CONSUMER SEGMENTATION MODEL",
@@ -28,7 +28,7 @@ const SegmentationModel = ({ lang }) => {
     }
   }[lang || 'en'];
 
-  const data = [
+  const data = dynamicData || [
     { name: t.loyal, value: 45, color: '#00843d' },
     { name: t.discount, value: 30, color: '#ffb81c' },
     { name: t.occasional, value: 15, color: '#64748b' },

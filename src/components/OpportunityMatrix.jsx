@@ -2,7 +2,7 @@ import React from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { Layers } from 'lucide-react';
 
-const OpportunityMatrix = ({ activeAlert, lang }) => {
+const OpportunityMatrix = ({ activeAlert, lang, dynamicData }) => {
   const t = {
     en: {
       title: "OPPORTUNITY-PRODUCT MATRIX",
@@ -35,7 +35,7 @@ const OpportunityMatrix = ({ activeAlert, lang }) => {
   }[lang || 'en'];
 
   // Mock data for the 4-Dimension Matrix
-  const defaultData = [
+  const defaultData = dynamicData || [
     { subject: t.price, A: 80, B: 70, fullMark: 100 },
     { subject: t.inventory, A: 90, B: 85, fullMark: 100 },
     { subject: t.trend, A: 60, B: 50, fullMark: 100 },
@@ -44,7 +44,7 @@ const OpportunityMatrix = ({ activeAlert, lang }) => {
   ];
 
   const data = activeAlert ? [
-    { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? 30 : 80, B: 70, fullMark: 100 },
+    { subject: t.price, A: activeAlert.type?.includes('Pricing') || activeAlert.type?.includes('价格') ? 30 : 80, B: 70, fullMark: 100 },
     { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? 40 : 90, B: 85, fullMark: 100 },
     { subject: t.trend, A: 60, B: 50, fullMark: 100 },
     { subject: t.competitor, A: 90, B: 60, fullMark: 100 },

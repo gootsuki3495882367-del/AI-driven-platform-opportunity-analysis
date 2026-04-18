@@ -21,6 +21,7 @@ def init_db():
             message TEXT,
             timestamp TEXT,
             raw_data TEXT,
+            suggestions TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
@@ -37,16 +38,79 @@ def init_db():
         )
     ''')
     
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS policies (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            dimension TEXT,
+            rule_text TEXT,
+            threshold REAL,
+            strategy TEXT
+        )
+    ''')
+
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS store_state (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sku TEXT,
+            platform TEXT,
+            price REAL,
+            inventory INTEGER,
+            competitor_price REAL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS executed_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            incident_id INTEGER,
+            action_type TEXT,
+            details TEXT,
+            estimated_recovery_time TEXT,
+            executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    # Add suggestions column if it doesn't exist (for existing DBs)
+    try:
+        cursor.execute("ALTER TABLE incidents ADD COLUMN suggestions TEXT")
+    except sqlite3.OperationalError:
+        pass # Column likely already exists
+
+    conn.commit()
+
+    # Seed data
+    cursor.execute("SELECT COUNT(*) FROM policies")
+    if cursor.fetchone()[0] == 0:
+        policies = [
+            ("Poultry_Pricing", "Maintain 8% premium over generic brands due to food safety certification.", 0.08, "Value-based Pricing"),
+            ("Egg_Promotion", "Enable 'Daily Fresh' bundles only if inventory age < 48 hours.", 48, "Flash Bundle"),
+            ("Competitor_Aldi", "Aldi focus is low-SKU efficiency. Pivot to 'Convenience' (Ready-to-eat) if they drop raw meat prices.", None, "Shift to RTE (Ready-to-eat) segment."),
+            ("Competitor_Metro", "Metro targets bulk buyers. Match price only for packs > 1kg.", 1, "Quantity > 1kg"),
+            ("Global_Safety", "Never automate price drops below Gross Margin Floor (Current: 12%) without manual HQ approval.", 0.12, "Margin Floor Check")
+        ]
+        cursor.executemany("INSERT INTO policies (dimension, rule_text, threshold, strategy) VALUES (?, ?, ?, ?)", policies)
+
+    cursor.execute("SELECT COUNT(*) FROM store_state")
+    if cursor.fetchone()[0] == 0:
+        store_states = [
+            ("CP Fresh Chicken", "Aldi", 24.5, 100, 19.9),
+            ("CP Fresh Chicken", "Metro", 24.5, 500, 23.5),
+            ("CP Fresh Chicken", "Freshippo", 24.5, 200, 24.0),
+            ("CP Fresh Chicken", "Dingdong", 24.5, 150, 23.8)
+        ]
+        cursor.executemany("INSERT INTO store_state (sku, platform, price, inventory, competitor_price) VALUES (?, ?, ?, ?, ?)", store_states)
+
     conn.commit()
     conn.close()
 
-def log_incident(data):
+def log_incident(data, suggestions=None):
     """Saves a new market incident to the database."""
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute('''
-        INSERT INTO incidents (external_id, platform, type, severity, message, timestamp, raw_data)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO incidents (external_id, platform, type, severity, message, timestamp, raw_data, suggestions)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ''', (
         data.get("id"),
         data.get("platform"),
@@ -54,8 +118,20 @@ def log_incident(data):
         data.get("severity"),
         data.get("message"),
         data.get("timestamp"),
-        json.dumps(data.get("raw_data", {}))
+        json.dumps(data.get("raw_data", {})),
+        json.dumps(suggestions) if suggestions else None
     ))
+    incident_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return incident_id
+
+def update_incident_suggestions(incident_id, suggestions):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute('''
+        UPDATE incidents SET suggestions = ? WHERE id = ?
+    ''', (json.dumps(suggestions), incident_id))
     conn.commit()
     conn.close()
 
