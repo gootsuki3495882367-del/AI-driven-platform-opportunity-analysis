@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import { AlertCircle, TrendingUp, Activity, Zap, ShoppingCart } from 'lucide-react';
 
-const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang }) => {
+const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang, setActiveAlert }) => {
   const data = useMemo(() => {
     return Array.from({ length: 15 }).map((_, i) => ({
       name: `T-${15-i}`,
@@ -109,8 +109,10 @@ const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang }) => {
               </div>
             ) : (
               alerts.map(alert => (
-                <div key={alert.id} className="alert-entry">
-                  <div className="alert-tag">{t.opportunity}</div>
+                <div key={alert.id} className="alert-entry clickable" onClick={() => setActiveAlert && setActiveAlert(alert)}>
+                  <div className={`alert-tag ${alert.severity === 'Critical' ? 'critical' : ''}`}>
+                    {alert.severity === 'Critical' ? 'CRITICAL' : t.opportunity}
+                  </div>
                   <div className="alert-body">
                     <div className="alert-info">
                       <strong>{alert.platform}: {alert.type}</strong>
@@ -206,6 +208,14 @@ const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang }) => {
           background: white;
           border: 1px solid #f1f5f9;
           border-radius: 10px;
+          transition: all 0.2s;
+        }
+
+        .alert-entry.clickable:hover {
+          border-color: var(--accent-primary);
+          cursor: pointer;
+          transform: translateY(-2px);
+          box-shadow: 0 4px 12px rgba(0,0,0,0.05);
         }
 
         .alert-tag {

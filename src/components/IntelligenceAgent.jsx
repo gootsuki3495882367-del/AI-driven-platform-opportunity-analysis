@@ -39,6 +39,33 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang }) => {
   useEffect(() => {
     const analyzeAlert = async () => {
       if (activeAlert) {
+        if (activeAlert.suggestions) {
+            // Parse suggestions if stringified JSON
+            let parsedSuggestions = activeAlert.suggestions;
+            if (typeof parsedSuggestions === 'string') {
+                try {
+                    parsedSuggestions = JSON.parse(parsedSuggestions);
+                } catch (e) {
+                    console.error("Failed to parse suggestions", e);
+                    parsedSuggestions = null;
+                }
+            }
+
+            if (parsedSuggestions && parsedSuggestions.length > 0) {
+               // If worker already pre-analyzed, just show it immediately
+               const msgId = Date.now();
+               setMessages(prev => [...prev, {
+                  id: msgId,
+                  role: 'assistant',
+                  text: lang === 'en' ? `Incident ${activeAlert.id} Pre-analyzed. Strategies generated from active policies.` : `已对异常事件 ${activeAlert.id} 完成预分析。根据现行策略生成以下建议：`,
+                  details: [{ label: "Source", value: "Background Worker" }],
+                  solutions: parsedSuggestions,
+                  type: 'analysis'
+               }]);
+               return; // Exit early since we used pre-analyzed data
+            }
+        }
+
         setIsAnalyzing(true);
         try {
           const response = await fetch('http://localhost:8000/analyze_incident', {
@@ -78,21 +105,53 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang }) => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages]);
 
-  const handleExecuteSolution = (solution) => {
+  const handleExecuteSolution = async (solution) => {
+    // Add User Intent Message
+    setMessages(prev => [
+      ...prev,
+      { id: Date.now() + 1, role: 'user', text: `${lang === 'en' ? 'Execute' : '执行'}: ${solution.title}` }
+    ]);
+
     setIsAnalyzing(true);
-    setTimeout(() => {
-      const confirmation = {
-        id: Date.now(),
-        role: 'assistant',
-        text: lang === 'en'
-          ? `Command Synchronized. Secure execution for "${solution.title}" has been transmitted to retail gateways (Aldi/Metro/Freshippo).`
-          : `指令已同步。针对 "${solution.title}" 的安全执行任务已下发至零售网关（奥乐齐/麦德龙/盒马）。`,
-        type: 'confirmation',
-        status: 'SUCCESS'
-      };
-      setMessages(prev => [...prev, confirmation]);
-      setIsAnalyzing(false);
-    }, 1000);
+
+    try {
+      const response = await fetch(`http://localhost:8000/execute`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+           strategy_id: solution.id || 'S1',
+           strategy_details: solution,
+           incident_id: activeAlert ? activeAlert.id : null
+        })
+      });
+
+      const result = await response.json();
+
+      if (result.status === "SUCCESS") {
+         setMessages(prev => [
+          ...prev,
+          { id: Date.now() + 2, role: 'assistant', text: lang === 'en'
+            ? `Executing [${solution.title}]... ${result.estimated_recovery ? `Estimated Recovery: ${result.estimated_recovery}` : ''} Downstream DB updated. Transaction: ${result.transaction_id}`
+            : `正在执行 [${solution.title}]... ${result.estimated_recovery ? `预计恢复时间: ${result.estimated_recovery}` : ''} 下游数据库已更新。事务号: ${result.transaction_id}`,
+            type: 'confirmation',
+            status: 'SUCCESS'
+          }
+        ]);
+        // Note: The UI charts will update automatically within 2 seconds due to the polling loop in App.jsx
+      } else {
+         setMessages(prev => [
+          ...prev,
+          { id: Date.now() + 2, role: 'assistant', text: `Execution Failed: ${result.reason}` }
+        ]);
+      }
+    } catch (err) {
+       setMessages(prev => [
+        ...prev,
+        { id: Date.now() + 2, role: 'assistant', text: 'Execution failed due to network error.' }
+      ]);
+    } finally {
+       setIsAnalyzing(false);
+    }
   };
 
   const handleSend = async () => {

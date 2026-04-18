@@ -11,14 +11,45 @@ function App() {
   const [alerts, setAlerts] = useState([]);
   const [activeAlert, setActiveAlert] = useState(null);
   const [stats, setStats] = useState({
-    sales: 42800,
-    marketShare: 18.5,
-    competitorGap: -1.2,
-    sentiment: 92,
-    activePlatforms: ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
+    sales: 0,
+    marketShare: 0,
+    competitorGap: 0,
+    sentiment: 0,
+    activePlatforms: [],
+    matrixData: null,
+    segmentData: null
   });
 
+  const API_BASE = 'http://127.0.0.1:8000';
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        // Fetch real-time stats
+        const statsRes = await fetch(`${API_BASE}/stats`);
+        if (statsRes.ok) {
+          const statsData = await statsRes.json();
+          setStats(statsData);
+        }
+
+        // Fetch recent incidents (history)
+        const histRes = await fetch(`${API_BASE}/history`);
+        if (histRes.ok) {
+          const histData = await histRes.json();
+          setAlerts(histData);
+        }
+      } catch (err) {
+        console.error("Failed to fetch dashboard data:", err);
+      }
+    };
+
+    fetchData();
+    const interval = setInterval(fetchData, 2000);
+    return () => clearInterval(interval);
+  }, []);
+
   const triggerAnomaly = (alert) => {
+    // Kept for backward compatibility or direct frontend testing
     setAlerts(prev => [alert, ...prev].slice(0, 5));
     setActiveAlert(alert);
   };
@@ -83,9 +114,10 @@ function App() {
               alerts={alerts} 
               onTriggerAnomaly={triggerAnomaly} 
               lang={lang}
+              setActiveAlert={setActiveAlert}
             />
-            <OpportunityMatrix activeAlert={activeAlert} lang={lang} />
-            <SegmentationModel lang={lang} />
+            <OpportunityMatrix activeAlert={activeAlert} lang={lang} dynamicData={stats.matrixData} />
+            <SegmentationModel lang={lang} dynamicData={stats.segmentData} />
           </div>
           <IntelligenceAgent 
             activeAlert={activeAlert} 

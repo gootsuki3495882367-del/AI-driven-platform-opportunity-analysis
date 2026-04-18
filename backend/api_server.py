@@ -97,13 +97,95 @@ def get_client(model_id: str):
 # --- ENDPOINTS ---
 
 from rag_engine import MarketMatrixRAG
-from db_manager import log_chat, log_incident, get_recent_incidents
+import sqlite3
+from db_manager import log_chat, log_incident, get_recent_incidents, DB_PATH
+from executor import ActionExecutor
 
 rag_engine = MarketMatrixRAG()
+executor = ActionExecutor()
 
 @app.get("/history")
 async def history():
     return get_recent_incidents()
+
+@app.get("/stats")
+async def get_stats():
+    """
+    Calculates dynamic stats from store_state table.
+    """
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM store_state")
+    rows = cursor.fetchall()
+    conn.close()
+
+    total_inventory = 0
+    total_price = 0
+    total_comp_price = 0
+    platforms = set()
+
+    for row in rows:
+        total_inventory += row['inventory']
+        total_price += row['price']
+        total_comp_price += row['competitor_price']
+        platforms.add(row['platform'])
+
+    count = len(rows)
+    if count == 0:
+        return {
+            "sales": 0, "marketShare": 0, "competitorGap": 0, "sentiment": 0,
+            "activePlatforms": [], "matrixData": [], "segmentData": []
+        }
+
+    avg_price = total_price / count
+    avg_comp_price = total_comp_price / count
+
+    # Calculate Competitor Gap
+    competitorGap = ((avg_price - avg_comp_price) / avg_comp_price) * 100 if avg_comp_price > 0 else 0
+
+    # Simulate Market Share based on Price Parity and Inventory
+    base_market_share = 18.5
+    price_impact = - (competitorGap * 0.5) # Cheaper price -> higher share
+    inventory_impact = (total_inventory / 2000) * 2 # more inventory -> slight share boost
+    marketShare = max(5.0, base_market_share + price_impact + inventory_impact)
+
+    # Mock matrix data based on real averages
+    matrixData = [
+        {"subject": "Price", "A": 100 - max(0, competitorGap*5), "B": 70, "fullMark": 100},
+        {"subject": "Inventory", "A": min(100, (total_inventory/1000)*100), "B": 85, "fullMark": 100},
+        {"subject": "Trend", "A": 60 + price_impact, "B": 50, "fullMark": 100},
+        {"subject": "Competitor", "A": 90, "B": 60, "fullMark": 100},
+        {"subject": "Sentiment", "A": 75, "B": 80, "fullMark": 100},
+    ]
+
+    # Mock segment data (in real app, this might come from another table)
+    segmentData = [
+        {"name": "Loyalists", "value": 45, "color": "#00843d"},
+        {"name": "Discount Seekers", "value": 30 + max(0, competitorGap), "color": "#ffb81c"},
+        {"name": "Occasional", "value": 15, "color": "#64748b"},
+        {"name": "New Adopters", "value": 10, "color": "#10b981"}
+    ]
+
+    return {
+        "sales": 42800 + total_inventory * 2, # Mock correlation
+        "marketShare": round(marketShare, 1),
+        "competitorGap": round(competitorGap, 1),
+        "sentiment": 92,
+        "activePlatforms": list(platforms),
+        "matrixData": matrixData,
+        "segmentData": segmentData
+    }
+
+class ExecuteRequest(BaseModel):
+    strategy_id: str
+    strategy_details: dict
+    incident_id: Optional[int] = None
+
+@app.post("/execute")
+async def execute_action(req: ExecuteRequest):
+    result = executor.execute_strategy(req.strategy_id, req.strategy_details, req.incident_id)
+    return result
 
 @app.post("/analyze_incident")
 async def analyze_incident(req: AnalysisRequest):
