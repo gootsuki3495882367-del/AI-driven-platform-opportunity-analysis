@@ -4,12 +4,17 @@ import IntelligenceAgent from './components/IntelligenceAgent';
 import Sidebar from './components/Sidebar';
 import SegmentationModel from './components/SegmentationModel';
 import OpportunityMatrix from './components/OpportunityMatrix';
+import WhatIfSimulator from './components/WhatIfSimulator';
+import StrategyReview from './components/StrategyReview';
 import './App.css';
 
 function App() {
   const [lang, setLang] = useState('en');
   const [alerts, setAlerts] = useState([]);
   const [activeAlert, setActiveAlert] = useState(null);
+  const [autoPilot, setAutoPilot] = useState(false);
+  const [trustThreshold, setTrustThreshold] = useState(5.0);
+  const [showReview, setShowReview] = useState(false);
   const [stats, setStats] = useState({
     sales: 42800,
     marketShare: 18.5,
@@ -17,6 +22,19 @@ function App() {
     sentiment: 92,
     activePlatforms: ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
   });
+
+  useEffect(() => {
+    const sse = new EventSource('http://localhost:8000/stream_incidents');
+    sse.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        triggerAnomaly(data);
+      } catch (err) {
+        console.error("SSE parse error", err);
+      }
+    };
+    return () => sse.close();
+  }, []);
 
   const triggerAnomaly = (alert) => {
     setAlerts(prev => [alert, ...prev].slice(0, 5));
@@ -50,7 +68,15 @@ function App() {
 
   return (
     <div className="app-container">
-      <Sidebar stats={stats} lang={lang} />
+      <Sidebar
+        stats={stats}
+        lang={lang}
+        autoPilot={autoPilot}
+        setAutoPilot={setAutoPilot}
+        trustThreshold={trustThreshold}
+        setTrustThreshold={setTrustThreshold}
+        onOpenReview={() => setShowReview(true)}
+      />
       <main className="main-content">
         <header className="app-header">
           <div className="header-title">
@@ -85,15 +111,21 @@ function App() {
               lang={lang}
             />
             <OpportunityMatrix activeAlert={activeAlert} lang={lang} />
+            <WhatIfSimulator lang={lang} />
+          </div>
+          <div className="station-column">
+            <IntelligenceAgent
+              activeAlert={activeAlert}
+              setActiveAlert={setActiveAlert}
+              lang={lang}
+              autoPilot={autoPilot}
+              trustThreshold={trustThreshold}
+            />
             <SegmentationModel lang={lang} />
           </div>
-          <IntelligenceAgent 
-            activeAlert={activeAlert} 
-            setActiveAlert={setActiveAlert}
-            lang={lang}
-          />
         </div>
       </main>
+      {showReview && <StrategyReview lang={lang} onClose={() => setShowReview(false)} />}
     </div>
   );
 }

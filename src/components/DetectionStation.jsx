@@ -1,8 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
-import { AlertCircle, TrendingUp, Activity, Zap, ShoppingCart } from 'lucide-react';
+import { AlertCircle, TrendingUp, Activity, Zap, ShoppingCart, List, Map } from 'lucide-react';
+import IntelligenceRadar from './IntelligenceRadar';
 
 const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang }) => {
+  const [viewMode, setViewMode] = useState('feed'); // 'feed' or 'radar'
+
   const data = useMemo(() => {
     return Array.from({ length: 15 }).map((_, i) => ({
       name: `T-${15-i}`,
@@ -100,28 +103,39 @@ const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang }) => {
         </div>
 
         <div className="alert-feed">
-          <label>{t.feed}</label>
-          <div className="alert-list">
-            {alerts.length === 0 ? (
-              <div className="empty-state">
-                <Activity size={24} color="#e2e8f0" />
-                <span>{t.monitoring}</span>
-              </div>
-            ) : (
-              alerts.map(alert => (
-                <div key={alert.id} className="alert-entry">
-                  <div className="alert-tag">{t.opportunity}</div>
-                  <div className="alert-body">
-                    <div className="alert-info">
-                      <strong>{alert.platform}: {alert.type}</strong>
-                      <span>{alert.timestamp}</span>
-                    </div>
-                    <p>{alert.message}</p>
-                  </div>
-                </div>
-              ))
-            )}
+          <div className="feed-header">
+            <label>{t.feed}</label>
+            <div className="view-toggles">
+              <button className={`toggle-btn ${viewMode === 'feed' ? 'active' : ''}`} onClick={() => setViewMode('feed')}><List size={14}/></button>
+              <button className={`toggle-btn ${viewMode === 'radar' ? 'active' : ''}`} onClick={() => setViewMode('radar')}><Map size={14}/></button>
+            </div>
           </div>
+
+          {viewMode === 'radar' ? (
+            <IntelligenceRadar alerts={alerts} lang={lang} />
+          ) : (
+            <div className="alert-list">
+              {alerts.length === 0 ? (
+                <div className="empty-state">
+                  <Activity size={24} color="#e2e8f0" />
+                  <span>{t.monitoring}</span>
+                </div>
+              ) : (
+                alerts.map(alert => (
+                  <div key={alert.id} className="alert-entry">
+                    <div className="alert-tag">{t.opportunity}</div>
+                    <div className="alert-body">
+                      <div className="alert-info">
+                        <strong>{alert.platform}: {alert.type}</strong>
+                        <span>{alert.timestamp}</span>
+                      </div>
+                      <p>{alert.message}</p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -189,7 +203,11 @@ const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang }) => {
           gap: 12px;
         }
 
+        .feed-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
         .alert-feed label { font-size: 0.65rem; color: var(--text-secondary); font-weight: 700; letter-spacing: 1px; }
+        .view-toggles { display: flex; background: #f1f5f9; border-radius: 6px; padding: 2px; }
+        .toggle-btn { background: transparent; border: none; padding: 4px 8px; border-radius: 4px; color: var(--text-secondary); cursor: pointer; }
+        .toggle-btn.active { background: white; color: var(--accent-primary); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
 
         .alert-list {
           max-height: 180px;

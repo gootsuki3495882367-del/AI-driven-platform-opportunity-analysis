@@ -1,11 +1,13 @@
 import os
-from fastapi import FastAPI, HTTPException
+import asyncio
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional
 import json
 from openai import OpenAI
 from dotenv import load_dotenv
+from fastapi.responses import StreamingResponse
 
 # Load local environment variables
 load_dotenv()
@@ -39,11 +41,21 @@ class AnalysisRequest(BaseModel):
     model: str
     incident: dict
     lang: str = "en"
+    auto_pilot: bool = False
+    trust_threshold: float = 5.0
 
 class ChatRequest(BaseModel):
     model: str
     messages: List[ChatMessage]
     lang: str = "en"
+
+class WhatIfRequest(BaseModel):
+    price_change: float
+    inventory_change: float
+
+class ExecuteRequest(BaseModel):
+    strategy_id: str
+    strategy_details: dict
 
 import requests
 
@@ -97,9 +109,65 @@ def get_client(model_id: str):
 # --- ENDPOINTS ---
 
 from rag_engine import MarketMatrixRAG
-from db_manager import log_chat, log_incident, get_recent_incidents
+from db_manager import log_chat, log_incident, get_recent_incidents, get_audit_logs
+from executor import ActionExecutor
 
 rag_engine = MarketMatrixRAG()
+executor = ActionExecutor()
+
+WATCH_DIR = os.path.join(os.path.dirname(__file__), "data_source")
+
+@app.get("/stream_incidents")
+async def stream_incidents(request: Request):
+    """SSE endpoint to stream new incidents to the frontend."""
+    async def event_generator():
+        processed_files = set(os.listdir(WATCH_DIR)) if os.path.exists(WATCH_DIR) else set()
+
+        while True:
+            if await request.is_disconnected():
+                break
+
+            if os.path.exists(WATCH_DIR):
+                current_files = set(os.listdir(WATCH_DIR))
+                new_files = current_files - processed_files
+
+                for file in sorted(new_files):
+                    if file.endswith('.json'):
+                        file_path = os.path.join(WATCH_DIR, file)
+                        try:
+                            with open(file_path, 'r') as f:
+                                data = json.load(f)
+                            yield f"data: {json.dumps(data)}\n\n"
+                            processed_files.add(file)
+                        except Exception as e:
+                            print(f"Error reading {file}: {e}")
+
+            await asyncio.sleep(1)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+@app.post("/simulate_what_if")
+async def simulate_what_if(req: WhatIfRequest):
+    # Mock Simulation Logic
+    base_market_share = 18.5
+    base_revenue = 42800
+
+    # Elasticity models:
+    # Price down -> Share up, Revenue may vary
+    # Inventory up -> Minor Share up, Revenue stable
+
+    share_impact = (-req.price_change * 0.15) + (req.inventory_change * 0.05)
+    rev_impact = (req.price_change * 0.5) + (req.inventory_change * 0.2)
+
+    new_market_share = base_market_share + share_impact
+    new_revenue = base_revenue * (1 + rev_impact/100)
+
+    return {
+        "predicted_share": round(new_market_share, 1),
+        "predicted_revenue": round(new_revenue, 0),
+        "share_change": round(share_impact, 1),
+        "revenue_change": round(rev_impact, 1)
+    }
 
 @app.get("/history")
 async def history():
@@ -143,7 +211,26 @@ async def analyze_incident(req: AnalysisRequest):
             ],
             response_format={"type": "json_object"}
         )
-        return json.loads(response.choices[0].message.content)
+        result = json.loads(response.choices[0].message.content)
+
+        # Auto-pilot Check
+        if req.auto_pilot:
+            # Simple heuristic: if the incident has raw data like cp_price and comp_price
+            raw = req.incident.get("raw_data", {})
+            cp_price = raw.get("cp_price")
+            comp_price = raw.get("comp_price")
+            if cp_price and comp_price:
+                diff_pct = abs(cp_price - comp_price) / cp_price * 100
+                if diff_pct <= req.trust_threshold:
+                    # Auto Execute
+                    strategy_details = {"sku": req.incident.get("platform"), "new_price": comp_price, "reason": "Auto-Pilot Match"}
+                    exec_res = executor.execute_strategy(f"AUTO_{req.incident.get('id')}", strategy_details)
+                    # Log execution
+                    log_chat("assistant", actual_model, f"Auto-pilot executed matching competitor price: {comp_price}", action=json.dumps(exec_res))
+                    result["auto_pilot_executed"] = True
+                    result["execution_result"] = exec_res
+
+        return result
     except Exception as e:
         print(f"API Error: {str(e)}")
         return {
@@ -152,7 +239,27 @@ async def analyze_incident(req: AnalysisRequest):
             "solutions": [{"id": "S1", "title": "Recovery Protocol", "desc": "Manual review required.", "pros": "Safe", "cons": "Non-AI"}]
         }
 
-from fastapi.responses import StreamingResponse
+@app.post("/execute_action")
+async def execute_action(req: ExecuteRequest):
+    exec_res = executor.execute_strategy(req.strategy_id, req.strategy_details)
+    log_chat("assistant", "System", f"Manual execution for {req.strategy_id}", action=json.dumps(exec_res))
+    return exec_res
+
+@app.get("/strategy_review")
+async def strategy_review():
+    logs = get_audit_logs(limit=50)
+    # Filter logs that have an action taken
+    executed_actions = [log for log in logs if log.get("action_taken")]
+
+    # Mock attribution analysis
+    for action in executed_actions:
+        action["attribution"] = {
+            "status": "Success" if "SUCCESS" in str(action["action_taken"]) else "Pending",
+            "market_share_impact": "+0.2%" if "SUCCESS" in str(action["action_taken"]) else "0.0%",
+            "revenue_impact": "+$1.2k" if "SUCCESS" in str(action["action_taken"]) else "$0"
+        }
+
+    return executed_actions
 
 @app.post("/chat")
 async def chat(req: ChatRequest):
