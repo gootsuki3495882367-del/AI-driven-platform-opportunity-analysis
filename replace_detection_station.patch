@@ -1,0 +1,11 @@
+<<<<<<< SEARCH
+              alerts.map(alert => (
+                <div key={alert.id} className="alert-entry">
+                  <div className="alert-tag">{t.opportunity}</div>
+                  <div className="alert-body">
+=======
+              alerts.map(alert => (
+                <div key={alert.id} className="alert-entry" onClick={() => onTriggerAnomaly(alert)}>
+                  <div className="alert-tag">{t.opportunity}</div>
+                  <div className="alert-body">
+>>>>>>> REPLACE

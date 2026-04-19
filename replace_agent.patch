@@ -1,0 +1,13 @@
+--- src/components/IntelligenceAgent.jsx
++++ src/components/IntelligenceAgent.jsx
+@@ -48,8 +48,8 @@
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         body: JSON.stringify({
+-          strategy_id: solution.id || 'Custom',
+-          strategy_details: { new_price: 20.0 } // simplified detail for demo
++          action_id: solution.id || 'Custom',
++          details: solution.action_details || { new_price: 18.50 }
+         })
+       });
+       if (res.ok) {

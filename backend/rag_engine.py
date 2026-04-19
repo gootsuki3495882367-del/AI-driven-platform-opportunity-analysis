@@ -1,51 +1,41 @@
+import sys
+import os
+current_dir = os.path.dirname(os.path.abspath(__file__))
+if current_dir not in sys.path:
+    sys.path.append(current_dir)
+
+from db_manager import get_policies
+
 class MarketMatrixRAG:
     """
     CP Group Strategic RAG Engine.
-    Maps market anomalies to high-fidelity retail constraints.
+    Maps market anomalies to high-fidelity retail constraints from the database.
     """
     def __init__(self):
         # Professional Retail Strategy Knowledge Base (Mocked for Demo)
-        self.rules = {
-            "Poultry_Pricing": {
-                "rule": "Maintain 8% premium over generic brands due to food safety certification.",
-                "threshold": 0.08,
-                "strategy": "Value-based Pricing"
-            },
-            "Egg_Promotion": {
-                "rule": "Enable 'Daily Fresh' bundles only if inventory age < 48 hours.",
-                "constraint": "Inventory Age < 48h",
-                "action": "Flash Bundle"
-            },
-            "Competitor_Aldi": {
-                "intel": "Aldi focus is low-SKU efficiency. Pivot to 'Convenience' (Ready-to-eat) if they drop raw meat prices.",
-                "response": "Shift to RTE (Ready-to-eat) segment."
-            },
-            "Competitor_Metro": {
-                "intel": "Metro targets bulk buyers. Match price only for packs > 1kg.",
-                "constraint": "Quantity > 1kg"
-            },
-            "Global_Safety": {
-                "constraint": "Never automate price drops below Gross Margin Floor (Current: 12%) without manual HQ approval."
-            }
-        }
+        # Replaced with dynamic fetch
+        pass
 
     def get_relevant_context(self, incident_type: str, platform: str):
         """
         Retrieves strategic context based on incident type and platform.
         """
+        policies = get_policies()
         context = []
-        # General Saftey context
-        context.append(self.rules["Global_Safety"]["constraint"])
         
-        # Platform specific intel
-        if platform in ["Aldi", "Metro"]:
-            context.append(self.rules[f"Competitor_{platform}"]["intel"])
+        # We try to apply database policies first
+        if "Dimension_Price" in policies and "Pricing" in incident_type:
+            context.append(policies["Dimension_Price"])
+        if "Dimension_Inventory" in policies and "Inventory" in incident_type:
+            context.append(policies["Dimension_Inventory"])
+        if "Dimension_Competitor" in policies:
+            context.append(policies["Dimension_Competitor"])
+        if "Dimension_Trend" in policies:
+            context.append(policies["Dimension_Trend"])
             
-        # Incident specific rules
-        if "Pricing" in incident_type:
-            context.append(self.rules["Poultry_Pricing"]["rule"])
-        elif "Inventory" in incident_type:
-            context.append(self.rules["Egg_Promotion"]["rule"])
+        # Add all policies as general context for the LLM
+        if not context:
+            context = list(policies.values())
             
         return "\n".join([f"- {c}" for c in context])
 

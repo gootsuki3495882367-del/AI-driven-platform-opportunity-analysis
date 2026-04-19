@@ -1,0 +1,11 @@
+{
+  "id": 99911,
+  "platform": "Aldi",
+  "type": "Pricing Deviation",
+  "severity": "Critical",
+  "message": "Aldi lowered Pork Belly price by 15%",
+  "price": 16.50,
+  "competitor_price": 12.00,
+  "inventory": 40,
+  "sales_trend": -0.05
+}

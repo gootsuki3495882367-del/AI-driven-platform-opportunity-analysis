@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, Bot, User, CheckCircle, PieChart, Info, Play } from 'lucide-react';
 
-const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang }) => {
+const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, onExecuteSuccess }) => {
   const [models, setModels] = useState([
     { id: 'DeepSeek-V3', name: 'DeepSeek-V3', provider: 'Local (CN)', logic: lang === 'en' ? 'Strategic' : '战略分析型' },
     { id: 'Qwen-Max', name: 'Qwen-Max', provider: 'Alibaba', logic: lang === 'en' ? 'Commercial' : '商业优化型' },
@@ -78,7 +78,24 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang }) => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages]);
 
-  const handleExecuteSolution = (solution) => {
+  const handleExecuteSolution = async (solution) => {
+    setIsAnalyzing(true);
+    try {
+      const res = await fetch('http://localhost:8000/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action_id: solution.id || 'Custom',
+          details: solution.action_details || { new_price: 18.50 }
+        })
+      });
+      if (res.ok) {
+        if (typeof onExecuteSuccess === 'function') onExecuteSuccess();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+
     setIsAnalyzing(true);
     setTimeout(() => {
       const confirmation = {

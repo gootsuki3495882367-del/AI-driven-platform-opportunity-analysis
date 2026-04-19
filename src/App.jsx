@@ -18,6 +18,40 @@ function App() {
     activePlatforms: ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
   });
 
+  const fetchStats = async () => {
+    try {
+      const res = await fetch('http://localhost:8000/stats');
+      if (res.ok) {
+        const data = await res.json();
+        setStats(prev => ({...prev, ...data}));
+      }
+    } catch (e) {
+      console.error("Failed to fetch stats", e);
+    }
+  };
+
+  const fetchHistory = async () => {
+    try {
+      const res = await fetch('http://localhost:8000/history');
+      if (res.ok) {
+        const data = await res.json();
+        setAlerts(data);
+      }
+    } catch (e) {
+      console.error("Failed to fetch history", e);
+    }
+  };
+
+  useEffect(() => {
+    fetchStats();
+    fetchHistory();
+    const interval = setInterval(() => {
+      fetchStats();
+      fetchHistory();
+    }, 2000);
+    return () => clearInterval(interval);
+  }, []);
+
   const triggerAnomaly = (alert) => {
     setAlerts(prev => [alert, ...prev].slice(0, 5));
     setActiveAlert(alert);
@@ -81,7 +115,8 @@ function App() {
             <DetectionStation 
               stats={stats} 
               alerts={alerts} 
-              onTriggerAnomaly={triggerAnomaly} 
+              onTriggerAnomaly={triggerAnomaly}
+              onExecuteSuccess={fetchStats}
               lang={lang}
             />
             <OpportunityMatrix activeAlert={activeAlert} lang={lang} />
@@ -90,6 +125,7 @@ function App() {
           <IntelligenceAgent 
             activeAlert={activeAlert} 
             setActiveAlert={setActiveAlert}
+            onExecuteSuccess={fetchStats}
             lang={lang}
           />
         </div>

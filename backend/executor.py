@@ -1,6 +1,7 @@
 import json
 import time
 import hashlib
+from db_manager import log_executed_action, update_store_state
 
 class ActionExecutor:
     """
@@ -37,6 +38,15 @@ class ActionExecutor:
         print(f"Sending Secure Payload to Mock ERP...")
         time.sleep(1) # Network simulation
         
+        # Apply changes to actual DB (if applicable)
+        if "new_price" in strategy_details:
+            # We already updated it from api_server in previous flow, but to be robust:
+            update_store_state("SKU_001", price=strategy_details["new_price"])
+
+        # Log to executed_actions
+        estimated_impact = "Recovery expected within 4 hours"
+        log_executed_action(strategy_id, api_payload["action"], strategy_details, estimated_impact)
+
         # Simulate Success
         return {
             "status": "SUCCESS",

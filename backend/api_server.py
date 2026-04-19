@@ -1,4 +1,5 @@
 import os
+import sys
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -6,6 +7,16 @@ from typing import List, Optional
 import json
 from openai import OpenAI
 from dotenv import load_dotenv
+import requests
+from fastapi.responses import StreamingResponse
+
+current_dir = os.path.dirname(os.path.abspath(__file__))
+if current_dir not in sys.path:
+    sys.path.append(current_dir)
+
+from rag_engine import MarketMatrixRAG
+from db_manager import log_chat, log_incident, get_recent_incidents, get_store_state, update_store_state
+from executor import ActionExecutor
 
 # Load local environment variables
 load_dotenv()
@@ -20,15 +31,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# --- MOCK RAG ENGINE INTEGRATION ---
-# (In a real app, you would import the MarketMatrixRAG class)
-KNOWLEDGE_BASE = {
-    "Dimension_Price": "Strategy: Always maintain price within +/- 5% of Competitor A to avoid brand dilution.",
-    "Dimension_Inventory": "Rule: If inventory < 50 units, disable aggressive discounting to prevent stockouts.",
-    "Dimension_Trend": "Constraint: Quarterly growth goal is +5% over Competitor X.",
-    "Dimension_Competitor": "Intel: Competitor A usually launches seasonal sales in mid-April."
-}
 
 # --- DATA MODELS ---
 class ChatMessage(BaseModel):
@@ -45,7 +47,9 @@ class ChatRequest(BaseModel):
     messages: List[ChatMessage]
     lang: str = "en"
 
-import requests
+class ExecuteRequest(BaseModel):
+    action_id: str
+    details: dict
 
 # --- LOCAL MODEL DETECTION ---
 def get_ollama_models():
@@ -83,35 +87,53 @@ def get_client(model_id: str):
         )
     elif "DeepSeek" in model_id:
         return OpenAI(
-            api_key=os.getenv("DEEPSEEK_API_KEY"), 
+            api_key=os.getenv("DEEPSEEK_API_KEY", "mock-key"),
             base_url="https://api.deepseek.com/v1"
         )
     elif "Qwen" in model_id:
         return OpenAI(
-            api_key=os.getenv("DASHSCOPE_API_KEY"), 
+            api_key=os.getenv("DASHSCOPE_API_KEY", "mock-key"),
             base_url="https://dashscope.aliyuncs.com/compatible-mode/v1"
         )
     else: 
-        return OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+        return OpenAI(api_key=os.getenv("OPENAI_API_KEY", "mock-key"))
 
 # --- ENDPOINTS ---
-
-from rag_engine import MarketMatrixRAG
-from db_manager import log_chat, log_incident, get_recent_incidents
-
 rag_engine = MarketMatrixRAG()
+action_executor = ActionExecutor()
 
 @app.get("/history")
 async def history():
     return get_recent_incidents()
 
+@app.get("/stats")
+async def get_stats():
+    # Example logic to return market share and competitor gap
+    state = get_store_state("SKU_001")
+    if not state:
+        state = {"price": 19.99, "market_share": 18.5, "inventory": 100}
+
+    # Simulate calculations based on current store state
+    # e.g., if our price drops, market share goes up slightly, competitor gap changes
+    competitor_price = 19.50
+    gap = round(((state["price"] - competitor_price) / competitor_price) * 100, 1)
+
+    # Force gap sign to match expectation
+    gap_str = f"+{gap}%" if gap > 0 else f"{gap}%"
+
+    return {
+        "revenue": "$42.8K",
+        "market_share": f"{state['market_share']}%",
+        "opp_score": 84,
+        "gap": gap_str,
+        "inventory": state["inventory"],
+        "price": state["price"]
+    }
+
 @app.post("/analyze_incident")
 async def analyze_incident(req: AnalysisRequest):
     client = get_client(req.model)
     actual_model = req.model.replace("Local-", "") if "Local" in req.model else ("deepseek-chat" if "DeepSeek" in req.model else "qwen-max")
-    
-    # Persistent Logging
-    log_incident(req.incident)
     
     # Retrieve Dynamic Context from RAG
     rag_result = rag_engine.analyze(req.incident)
@@ -128,7 +150,7 @@ async def analyze_incident(req: AnalysisRequest):
     Output JSON format: {{
         "text": "Brief Summary citing constraints",
         "details": [{{ "label": "Label", "value": "Value" }}],
-        "solutions": [{{ "id": "S1", "title": "Title", "desc": "Desc citing rules", "pros": "Pros", "cons": "Cons" }}]
+        "solutions": [{{ "id": "S1", "title": "Title", "desc": "Desc citing rules", "pros": "Pros", "cons": "Cons", "action_details": {{"sku": "99", "new_price": 18.50}} }}]
     }}
     """
     
@@ -149,10 +171,21 @@ async def analyze_incident(req: AnalysisRequest):
         return {
             "text": f"[FALLBACK] Detection: {req.incident.get('type')}. Rules cited: {context}",
             "details": [{"label": "Provider", "value": req.model}],
-            "solutions": [{"id": "S1", "title": "Recovery Protocol", "desc": "Manual review required.", "pros": "Safe", "cons": "Non-AI"}]
+            "solutions": [{"id": "S1", "title": "Recovery Protocol", "desc": "Manual review required.", "pros": "Safe", "cons": "Non-AI", "action_details": {"sku": "SKU_001", "new_price": 18.50}}]
         }
 
-from fastapi.responses import StreamingResponse
+@app.post("/execute")
+async def execute_action(req: ExecuteRequest):
+    result = action_executor.execute_strategy(req.action_id, req.details)
+    if result["status"] == "SUCCESS":
+        # Apply the changes to the database
+        if "new_price" in req.details:
+            current_state = get_store_state("SKU_001")
+            new_share = round(current_state["market_share"] + 0.5, 1) # simple mock impact
+            update_store_state("SKU_001", price=req.details["new_price"], market_share=new_share)
+        return {"status": "SUCCESS", "message": "Action executed and state updated."}
+    else:
+        raise HTTPException(status_code=400, detail="Execution failed")
 
 @app.post("/chat")
 async def chat(req: ChatRequest):
