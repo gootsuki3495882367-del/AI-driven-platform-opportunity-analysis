@@ -1,7 +1,9 @@
 import React from 'react';
 import { LayoutDashboard, PieChart, Database, Settings, BrainCircuit, CloudSun, Target } from 'lucide-react';
 
-const Sidebar = ({ stats, lang }) => {
+import { FileText } from 'lucide-react';
+
+const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrustThreshold, onOpenReview }) => {
   const t = {
     en: {
       analytics: "MARKET ANALYTICS",
@@ -13,7 +15,10 @@ const Sidebar = ({ stats, lang }) => {
       growth: "Growth Target",
       parity: "Price Parity",
       data: "DATA INGESTION",
-      feed: "Platform Feed"
+      feed: "Platform Feed",
+      autopilot: "Auto-Pilot",
+      threshold: "Trust Threshold (%)",
+      review: "Strategy Review"
     },
     zh: {
       analytics: "市场分析",
@@ -25,7 +30,10 @@ const Sidebar = ({ stats, lang }) => {
       growth: "增长目标",
       parity: "价格对齐",
       data: "数据接入",
-      feed: "平台馈送"
+      feed: "平台馈送",
+      autopilot: "自动驾驶模式",
+      threshold: "信任阈值 (%)",
+      review: "策略复盘"
     }
   }[lang];
 
@@ -64,7 +72,20 @@ const Sidebar = ({ stats, lang }) => {
         <div className="nav-section">
           <label>{t.data}</label>
           <button className="nav-item"><Database size={18} /> <span>{t.feed}</span></button>
-          <button className="nav-item"><Settings size={18} /> <span>Settings</span></button>
+          <button className="nav-item" onClick={onOpenReview}><FileText size={18} /> <span>{t.review}</span></button>
+        </div>
+
+        <div className="nav-section autopilot-section">
+          <label className="autopilot-label">
+            {t.autopilot}
+            <input type="checkbox" className="toggle" checked={autoPilot} onChange={(e) => setAutoPilot(e.target.checked)} />
+          </label>
+          {autoPilot && (
+            <div className="threshold-input">
+              <span>{t.threshold}</span>
+              <input type="number" min="0" max="100" value={trustThreshold} onChange={(e) => setTrustThreshold(Number(e.target.value))} />
+            </div>
+          )}
         </div>
       </nav>
 
@@ -181,6 +202,38 @@ const Sidebar = ({ stats, lang }) => {
         .health-bar .fill {
           height: 100%;
           background: var(--accent-primary);
+        }
+
+        .autopilot-section {
+          background: #f8fafc;
+          padding: 12px;
+          border-radius: 12px;
+          border: 1px solid #e2e8f0;
+          margin-top: auto;
+        }
+
+        .autopilot-label {
+          display: flex !important;
+          justify-content: space-between !important;
+          align-items: center;
+          color: var(--accent-primary) !important;
+          padding: 0 !important;
+        }
+
+        .threshold-input {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          font-size: 0.7rem;
+          margin-top: 10px;
+        }
+
+        .threshold-input input {
+          width: 50px;
+          padding: 4px;
+          border: 1px solid #cbd5e1;
+          border-radius: 4px;
+          text-align: right;
         }
       `}</style>
     </aside>

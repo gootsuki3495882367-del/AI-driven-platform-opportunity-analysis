@@ -1,22 +1,13 @@
 import os
-import sys
-from fastapi import FastAPI, HTTPException
+import asyncio
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional
 import json
 from openai import OpenAI
 from dotenv import load_dotenv
-import requests
 from fastapi.responses import StreamingResponse
-
-current_dir = os.path.dirname(os.path.abspath(__file__))
-if current_dir not in sys.path:
-    sys.path.append(current_dir)
-
-from rag_engine import MarketMatrixRAG
-from db_manager import log_chat, log_incident, get_recent_incidents, get_store_state, update_store_state
-from executor import ActionExecutor
 
 # Load local environment variables
 load_dotenv()
@@ -32,6 +23,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# --- MOCK RAG ENGINE INTEGRATION ---
+# (In a real app, you would import the MarketMatrixRAG class)
+KNOWLEDGE_BASE = {
+    "Dimension_Price": "Strategy: Always maintain price within +/- 5% of Competitor A to avoid brand dilution.",
+    "Dimension_Inventory": "Rule: If inventory < 50 units, disable aggressive discounting to prevent stockouts.",
+    "Dimension_Trend": "Constraint: Quarterly growth goal is +5% over Competitor X.",
+    "Dimension_Competitor": "Intel: Competitor A usually launches seasonal sales in mid-April."
+}
+
 # --- DATA MODELS ---
 class ChatMessage(BaseModel):
     role: str
@@ -41,15 +41,23 @@ class AnalysisRequest(BaseModel):
     model: str
     incident: dict
     lang: str = "en"
+    auto_pilot: bool = False
+    trust_threshold: float = 5.0
 
 class ChatRequest(BaseModel):
     model: str
     messages: List[ChatMessage]
     lang: str = "en"
 
+class WhatIfRequest(BaseModel):
+    price_change: float
+    inventory_change: float
+
 class ExecuteRequest(BaseModel):
-    action_id: str
-    details: dict
+    strategy_id: str
+    strategy_details: dict
+
+import requests
 
 # --- LOCAL MODEL DETECTION ---
 def get_ollama_models():
@@ -87,53 +95,91 @@ def get_client(model_id: str):
         )
     elif "DeepSeek" in model_id:
         return OpenAI(
-            api_key=os.getenv("DEEPSEEK_API_KEY", "mock-key"),
+            api_key=os.getenv("DEEPSEEK_API_KEY"), 
             base_url="https://api.deepseek.com/v1"
         )
     elif "Qwen" in model_id:
         return OpenAI(
-            api_key=os.getenv("DASHSCOPE_API_KEY", "mock-key"),
+            api_key=os.getenv("DASHSCOPE_API_KEY"), 
             base_url="https://dashscope.aliyuncs.com/compatible-mode/v1"
         )
     else: 
-        return OpenAI(api_key=os.getenv("OPENAI_API_KEY", "mock-key"))
+        return OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 # --- ENDPOINTS ---
+
+from rag_engine import MarketMatrixRAG
+from db_manager import log_chat, log_incident, get_recent_incidents, get_audit_logs
+from executor import ActionExecutor
+
 rag_engine = MarketMatrixRAG()
-action_executor = ActionExecutor()
+executor = ActionExecutor()
+
+WATCH_DIR = os.path.join(os.path.dirname(__file__), "data_source")
+
+@app.get("/stream_incidents")
+async def stream_incidents(request: Request):
+    """SSE endpoint to stream new incidents to the frontend."""
+    async def event_generator():
+        processed_files = set(os.listdir(WATCH_DIR)) if os.path.exists(WATCH_DIR) else set()
+
+        while True:
+            if await request.is_disconnected():
+                break
+
+            if os.path.exists(WATCH_DIR):
+                current_files = set(os.listdir(WATCH_DIR))
+                new_files = current_files - processed_files
+
+                for file in sorted(new_files):
+                    if file.endswith('.json'):
+                        file_path = os.path.join(WATCH_DIR, file)
+                        try:
+                            with open(file_path, 'r') as f:
+                                data = json.load(f)
+                            yield f"data: {json.dumps(data)}\n\n"
+                            processed_files.add(file)
+                        except Exception as e:
+                            print(f"Error reading {file}: {e}")
+
+            await asyncio.sleep(1)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+@app.post("/simulate_what_if")
+async def simulate_what_if(req: WhatIfRequest):
+    # Mock Simulation Logic
+    base_market_share = 18.5
+    base_revenue = 42800
+
+    # Elasticity models:
+    # Price down -> Share up, Revenue may vary
+    # Inventory up -> Minor Share up, Revenue stable
+
+    share_impact = (-req.price_change * 0.15) + (req.inventory_change * 0.05)
+    rev_impact = (req.price_change * 0.5) + (req.inventory_change * 0.2)
+
+    new_market_share = base_market_share + share_impact
+    new_revenue = base_revenue * (1 + rev_impact/100)
+
+    return {
+        "predicted_share": round(new_market_share, 1),
+        "predicted_revenue": round(new_revenue, 0),
+        "share_change": round(share_impact, 1),
+        "revenue_change": round(rev_impact, 1)
+    }
 
 @app.get("/history")
 async def history():
     return get_recent_incidents()
 
-@app.get("/stats")
-async def get_stats():
-    # Example logic to return market share and competitor gap
-    state = get_store_state("SKU_001")
-    if not state:
-        state = {"price": 19.99, "market_share": 18.5, "inventory": 100}
-
-    # Simulate calculations based on current store state
-    # e.g., if our price drops, market share goes up slightly, competitor gap changes
-    competitor_price = 19.50
-    gap = round(((state["price"] - competitor_price) / competitor_price) * 100, 1)
-
-    # Force gap sign to match expectation
-    gap_str = f"+{gap}%" if gap > 0 else f"{gap}%"
-
-    return {
-        "revenue": "$42.8K",
-        "market_share": f"{state['market_share']}%",
-        "opp_score": 84,
-        "gap": gap_str,
-        "inventory": state["inventory"],
-        "price": state["price"]
-    }
-
 @app.post("/analyze_incident")
 async def analyze_incident(req: AnalysisRequest):
     client = get_client(req.model)
     actual_model = req.model.replace("Local-", "") if "Local" in req.model else ("deepseek-chat" if "DeepSeek" in req.model else "qwen-max")
+    
+    # Persistent Logging
+    log_incident(req.incident)
     
     # Retrieve Dynamic Context from RAG
     rag_result = rag_engine.analyze(req.incident)
@@ -150,7 +196,7 @@ async def analyze_incident(req: AnalysisRequest):
     Output JSON format: {{
         "text": "Brief Summary citing constraints",
         "details": [{{ "label": "Label", "value": "Value" }}],
-        "solutions": [{{ "id": "S1", "title": "Title", "desc": "Desc citing rules", "pros": "Pros", "cons": "Cons", "action_details": {{"sku": "99", "new_price": 18.50}} }}]
+        "solutions": [{{ "id": "S1", "title": "Title", "desc": "Desc citing rules", "pros": "Pros", "cons": "Cons" }}]
     }}
     """
     
@@ -165,27 +211,55 @@ async def analyze_incident(req: AnalysisRequest):
             ],
             response_format={"type": "json_object"}
         )
-        return json.loads(response.choices[0].message.content)
+        result = json.loads(response.choices[0].message.content)
+
+        # Auto-pilot Check
+        if req.auto_pilot:
+            # Simple heuristic: if the incident has raw data like cp_price and comp_price
+            raw = req.incident.get("raw_data", {})
+            cp_price = raw.get("cp_price")
+            comp_price = raw.get("comp_price")
+            if cp_price and comp_price:
+                diff_pct = abs(cp_price - comp_price) / cp_price * 100
+                if diff_pct <= req.trust_threshold:
+                    # Auto Execute
+                    strategy_details = {"sku": req.incident.get("platform"), "new_price": comp_price, "reason": "Auto-Pilot Match"}
+                    exec_res = executor.execute_strategy(f"AUTO_{req.incident.get('id')}", strategy_details)
+                    # Log execution
+                    log_chat("assistant", actual_model, f"Auto-pilot executed matching competitor price: {comp_price}", action=json.dumps(exec_res))
+                    result["auto_pilot_executed"] = True
+                    result["execution_result"] = exec_res
+
+        return result
     except Exception as e:
         print(f"API Error: {str(e)}")
         return {
             "text": f"[FALLBACK] Detection: {req.incident.get('type')}. Rules cited: {context}",
             "details": [{"label": "Provider", "value": req.model}],
-            "solutions": [{"id": "S1", "title": "Recovery Protocol", "desc": "Manual review required.", "pros": "Safe", "cons": "Non-AI", "action_details": {"sku": "SKU_001", "new_price": 18.50}}]
+            "solutions": [{"id": "S1", "title": "Recovery Protocol", "desc": "Manual review required.", "pros": "Safe", "cons": "Non-AI"}]
         }
 
-@app.post("/execute")
+@app.post("/execute_action")
 async def execute_action(req: ExecuteRequest):
-    result = action_executor.execute_strategy(req.action_id, req.details)
-    if result["status"] == "SUCCESS":
-        # Apply the changes to the database
-        if "new_price" in req.details:
-            current_state = get_store_state("SKU_001")
-            new_share = round(current_state["market_share"] + 0.5, 1) # simple mock impact
-            update_store_state("SKU_001", price=req.details["new_price"], market_share=new_share)
-        return {"status": "SUCCESS", "message": "Action executed and state updated."}
-    else:
-        raise HTTPException(status_code=400, detail="Execution failed")
+    exec_res = executor.execute_strategy(req.strategy_id, req.strategy_details)
+    log_chat("assistant", "System", f"Manual execution for {req.strategy_id}", action=json.dumps(exec_res))
+    return exec_res
+
+@app.get("/strategy_review")
+async def strategy_review():
+    logs = get_audit_logs(limit=50)
+    # Filter logs that have an action taken
+    executed_actions = [log for log in logs if log.get("action_taken")]
+
+    # Mock attribution analysis
+    for action in executed_actions:
+        action["attribution"] = {
+            "status": "Success" if "SUCCESS" in str(action["action_taken"]) else "Pending",
+            "market_share_impact": "+0.2%" if "SUCCESS" in str(action["action_taken"]) else "0.0%",
+            "revenue_impact": "+$1.2k" if "SUCCESS" in str(action["action_taken"]) else "$0"
+        }
+
+    return executed_actions
 
 @app.post("/chat")
 async def chat(req: ChatRequest):

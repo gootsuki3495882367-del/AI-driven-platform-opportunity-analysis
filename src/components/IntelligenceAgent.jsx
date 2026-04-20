@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, Bot, User, CheckCircle, PieChart, Info, Play } from 'lucide-react';
 
-const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, onExecuteSuccess }) => {
+const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trustThreshold }) => {
   const [models, setModels] = useState([
     { id: 'DeepSeek-V3', name: 'DeepSeek-V3', provider: 'Local (CN)', logic: lang === 'en' ? 'Strategic' : '战略分析型' },
     { id: 'Qwen-Max', name: 'Qwen-Max', provider: 'Alibaba', logic: lang === 'en' ? 'Commercial' : '商业优化型' },
@@ -47,17 +47,34 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, onExecuteSuccess
             body: JSON.stringify({
               model: selectedModel,
               incident: activeAlert,
-              lang: lang
+              lang: lang,
+              auto_pilot: autoPilot,
+              trust_threshold: trustThreshold
             })
           });
           const data = await response.json();
-          setMessages(prev => [...prev, { 
+
+          const newMsg = {
             id: Date.now(), 
             role: 'assistant', 
             text: data.text, 
             details: data.details, 
             solutions: data.solutions 
-          }]);
+          };
+          setMessages(prev => [...prev, newMsg]);
+
+          if (data.auto_pilot_executed) {
+             setMessages(prev => [...prev, {
+                id: Date.now() + 1,
+                role: 'assistant',
+                text: lang === 'en'
+                  ? `[AUTO-PILOT] Secure execution successfully triggered. Incident matched trust criteria.`
+                  : `[自动驾驶模式] 安全执行已触发。该事件符合信任阈值设定。`,
+                type: 'confirmation',
+                status: 'SUCCESS'
+             }]);
+          }
+
         } catch (error) {
           console.error("Backend offline, using simulation.");
           // Fallback simulation
@@ -81,35 +98,26 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, onExecuteSuccess
   const handleExecuteSolution = async (solution) => {
     setIsAnalyzing(true);
     try {
-      const res = await fetch('http://localhost:8000/execute', {
+      const response = await fetch('http://localhost:8000/execute_action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action_id: solution.id || 'Custom',
-          details: solution.action_details || { new_price: 18.50 }
-        })
+        body: JSON.stringify({ strategy_id: solution.id || 'MANUAL', strategy_details: { title: solution.title } })
       });
-      if (res.ok) {
-        if (typeof onExecuteSuccess === 'function') onExecuteSuccess();
-      }
-    } catch (e) {
-      console.error(e);
-    }
-
-    setIsAnalyzing(true);
-    setTimeout(() => {
+      await response.json();
       const confirmation = {
         id: Date.now(),
         role: 'assistant',
         text: lang === 'en'
-          ? `Command Synchronized. Secure execution for "${solution.title}" has been transmitted to retail gateways (Aldi/Metro/Freshippo).`
-          : `指令已同步。针对 "${solution.title}" 的安全执行任务已下发至零售网关（奥乐齐/麦德龙/盒马）。`,
+          ? `Command Synchronized. Secure execution for "${solution.title}" has been transmitted to retail gateways.`
+          : `指令已同步。针对 "${solution.title}" 的安全执行任务已下发至零售网关。`,
         type: 'confirmation',
         status: 'SUCCESS'
       };
       setMessages(prev => [...prev, confirmation]);
-      setIsAnalyzing(false);
-    }, 1000);
+    } catch (e) {
+      console.error("Execution failed", e);
+    }
+    setIsAnalyzing(false);
   };
 
   const handleSend = async () => {

@@ -221,6 +221,16 @@ def log_executed_action(action_id, action_type, details, estimated_impact):
     conn.commit()
     conn.close()
 
+def get_audit_logs(limit=10):
+    """Retrieves previous audit logs."""
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute('SELECT * FROM audit_log ORDER BY timestamp DESC LIMIT ?', (limit,))
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+
 if __name__ == "__main__":
     init_db()
     print(f"Database initialized at: {DB_PATH}")
