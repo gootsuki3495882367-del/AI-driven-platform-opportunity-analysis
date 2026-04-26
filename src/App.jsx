@@ -23,7 +23,38 @@ function App() {
     activePlatforms: ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
   });
 
+  const fetchStats = async () => {
+    try {
+      const res = await fetch('http://localhost:8000/stats');
+      if (res.ok) {
+        const data = await res.json();
+        setStats(prev => ({ ...prev, ...data }));
+      }
+    } catch (e) {
+      console.error("Failed to fetch stats", e);
+    }
+  };
+
+  const fetchHistory = async () => {
+    try {
+      const res = await fetch('http://localhost:8000/history');
+      if (res.ok) {
+        const data = await res.json();
+        setAlerts(data);
+      }
+    } catch (e) {
+      console.error("Failed to fetch history", e);
+    }
+  };
+
   useEffect(() => {
+    fetchStats();
+    fetchHistory();
+    const interval = setInterval(() => {
+      fetchStats();
+      fetchHistory();
+    }, 5000); // Poll every 5 seconds
+
     const sse = new EventSource('http://localhost:8000/stream_incidents');
     sse.onmessage = (e) => {
       try {
@@ -33,7 +64,10 @@ function App() {
         console.error("SSE parse error", err);
       }
     };
-    return () => sse.close();
+    return () => {
+      sse.close();
+      clearInterval(interval);
+    };
   }, []);
 
   const triggerAnomaly = (alert) => {
@@ -109,9 +143,10 @@ function App() {
               alerts={alerts} 
               onTriggerAnomaly={triggerAnomaly} 
               lang={lang}
+              onExecuteSuccess={fetchStats}
             />
             <OpportunityMatrix activeAlert={activeAlert} lang={lang} />
-            <WhatIfSimulator lang={lang} />
+            <WhatIfSimulator lang={lang} onExecuteSuccess={fetchStats} />
           </div>
           <div className="station-column">
             <IntelligenceAgent
@@ -120,6 +155,7 @@ function App() {
               lang={lang}
               autoPilot={autoPilot}
               trustThreshold={trustThreshold}
+              onExecuteSuccess={fetchStats}
             />
             <SegmentationModel lang={lang} />
           </div>

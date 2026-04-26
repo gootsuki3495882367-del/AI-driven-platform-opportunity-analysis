@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, Bot, User, CheckCircle, PieChart, Info, Play } from 'lucide-react';
 
-const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trustThreshold }) => {
+const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trustThreshold, onExecuteSuccess }) => {
   const [models, setModels] = useState([
     { id: 'DeepSeek-V3', name: 'DeepSeek-V3', provider: 'Local (CN)', logic: lang === 'en' ? 'Strategic' : '战略分析型' },
     { id: 'Qwen-Max', name: 'Qwen-Max', provider: 'Alibaba', logic: lang === 'en' ? 'Commercial' : '商业优化型' },
@@ -104,6 +104,7 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
         body: JSON.stringify({ strategy_id: solution.id || 'MANUAL', strategy_details: { title: solution.title } })
       });
       await response.json();
+      if (typeof onExecuteSuccess === 'function') onExecuteSuccess();
       const confirmation = {
         id: Date.now(),
         role: 'assistant',

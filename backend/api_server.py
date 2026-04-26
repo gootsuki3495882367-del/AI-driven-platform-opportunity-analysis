@@ -54,8 +54,10 @@ class WhatIfRequest(BaseModel):
     inventory_change: float
 
 class ExecuteRequest(BaseModel):
-    strategy_id: str
-    strategy_details: dict
+    strategy_id: Optional[str] = None
+    strategy_details: Optional[dict] = None
+    action_id: Optional[str] = None
+    details: Optional[dict] = None
 
 import requests
 
@@ -173,6 +175,33 @@ async def simulate_what_if(req: WhatIfRequest):
 async def history():
     return get_recent_incidents()
 
+@app.get("/stats")
+async def get_stats():
+    from db_manager import get_store_state
+    state = get_store_state("SKU_001")
+    if not state:
+        return {
+            "sales": 42800,
+            "marketShare": 18.5,
+            "competitorGap": -1.2,
+            "sentiment": 92,
+            "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
+        }
+    return {
+        "sales": 42800, # Mock revenue
+        "marketShare": state.get("market_share", 18.5),
+        "competitorGap": -1.2,
+        "sentiment": 92,
+        "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
+        "price": state.get("price"),
+        "inventory": state.get("inventory")
+    }
+
+@app.post("/execute")
+async def execute_alias(req: ExecuteRequest):
+    """Alias for execute_action used by some frontend scripts."""
+    return await execute_action(req)
+
 @app.post("/analyze_incident")
 async def analyze_incident(req: AnalysisRequest):
     client = get_client(req.model)
@@ -241,8 +270,10 @@ async def analyze_incident(req: AnalysisRequest):
 
 @app.post("/execute_action")
 async def execute_action(req: ExecuteRequest):
-    exec_res = executor.execute_strategy(req.strategy_id, req.strategy_details)
-    log_chat("assistant", "System", f"Manual execution for {req.strategy_id}", action=json.dumps(exec_res))
+    sid = req.strategy_id or req.action_id or "MANUAL"
+    sdetails = req.strategy_details or req.details or {}
+    exec_res = executor.execute_strategy(sid, sdetails)
+    log_chat("assistant", "System", f"Execution for {sid}", action=json.dumps(exec_res))
     return exec_res
 
 @app.get("/strategy_review")

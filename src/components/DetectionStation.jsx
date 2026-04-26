@@ -3,7 +3,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { AlertCircle, TrendingUp, Activity, Zap, ShoppingCart, List, Map } from 'lucide-react';
 import IntelligenceRadar from './IntelligenceRadar';
 
-const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang }) => {
+const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang, onExecuteSuccess }) => {
   const [viewMode, setViewMode] = useState('feed'); // 'feed' or 'radar'
 
   const data = useMemo(() => {
@@ -122,7 +122,7 @@ const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang }) => {
                 </div>
               ) : (
                 alerts.map(alert => (
-                  <div key={alert.id} className="alert-entry">
+                  <div key={alert.id} className="alert-entry" onClick={() => onTriggerAnomaly(alert)} style={{ cursor: 'pointer' }} data-testid="alert-entry">
                     <div className="alert-tag">{t.opportunity}</div>
                     <div className="alert-body">
                       <div className="alert-info">
