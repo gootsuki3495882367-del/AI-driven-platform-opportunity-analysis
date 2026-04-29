@@ -65,7 +65,7 @@ const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrus
           </div>
           <div className="condition-pill">
             <span className="label">{t.parity}</span>
-            <span className="value">{'<'} -2.0%</span>
+            <span className="value">{stats.competitorGap > 0 ? '+' : ''}{stats.competitorGap}%</span>
           </div>
         </div>
 

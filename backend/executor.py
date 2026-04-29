@@ -44,7 +44,17 @@ class ActionExecutor:
             update_store_state("SKU_001", price=strategy_details["new_price"])
 
         # Log to executed_actions
+        # Calculate dynamic recovery time based on action type
         estimated_impact = "Recovery expected within 4 hours"
+        if "new_price" in strategy_details:
+            diff = abs(strategy_details.get("old_price", 0) - strategy_details["new_price"])
+            if diff > 5:
+                estimated_impact = "Recovery expected within 12 hours due to large price swing"
+            else:
+                estimated_impact = "Recovery expected within 2 hours"
+        elif "inventory" in strategy_details:
+            estimated_impact = "Recovery expected within 24 hours (supply chain lag)"
+
         log_executed_action(strategy_id, api_payload["action"], strategy_details, estimated_impact)
 
         # Simulate Success

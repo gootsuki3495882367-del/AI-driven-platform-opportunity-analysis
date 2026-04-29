@@ -177,20 +177,43 @@ async def history():
 
 @app.get("/stats")
 async def get_stats():
-    from db_manager import get_store_state
+    from db_manager import get_store_state, get_recent_incidents
     state = get_store_state("SKU_001")
+
+    # Calculate competitor gap
+    competitor_gap = -1.2 # fallback
+    incidents = get_recent_incidents(limit=5)
+    for inc in incidents:
+        raw_data = inc.get("raw_data", {})
+        comp_price = raw_data.get("comp_price") or raw_data.get("competitor_price")
+        if comp_price and state and state.get("price"):
+            # gap: (cp_price - comp_price) / comp_price * 100
+            cp_price = state.get("price")
+            competitor_gap = round(((cp_price - comp_price) / comp_price) * 100, 1)
+            break
+
     if not state:
         return {
             "sales": 42800,
             "marketShare": 18.5,
-            "competitorGap": -1.2,
+            "competitorGap": competitor_gap,
             "sentiment": 92,
             "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
         }
+    # Calculate market share (mock algorithm: base + price elasticity + inventory factor)
+    base_market_share = 18.5
+    if state and state.get("price"):
+        # Lower price -> higher share, but bounded
+        price_diff = 19.99 - state.get("price")
+        base_market_share += (price_diff * 0.5)
+
+    if state and state.get("inventory") and state.get("inventory") < 20:
+        base_market_share -= 2.0
+
     return {
         "sales": 42800, # Mock revenue
-        "marketShare": state.get("market_share", 18.5),
-        "competitorGap": -1.2,
+        "marketShare": round(base_market_share, 1),
+        "competitorGap": competitor_gap,
         "sentiment": 92,
         "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
         "price": state.get("price"),
@@ -222,6 +245,7 @@ async def analyze_incident(req: AnalysisRequest):
     CRITICAL: Citations are required. If a constraint applies, mention it.
     
     Language: {req.lang}
+    CRITICAL: Generate exactly 3 recommended solutions.
     Output JSON format: {{
         "text": "Brief Summary citing constraints",
         "details": [{{ "label": "Label", "value": "Value" }}],
