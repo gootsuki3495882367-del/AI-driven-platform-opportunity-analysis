@@ -171,6 +171,37 @@ async def simulate_what_if(req: WhatIfRequest):
         "revenue_change": round(rev_impact, 1)
     }
 
+@app.get("/stream_stats")
+async def stream_stats(request: Request):
+    """SSE endpoint to stream stats to the frontend."""
+    from db_manager import get_store_state
+    async def event_generator():
+        base_sales = 42800
+        while True:
+            if await request.is_disconnected():
+                break
+
+            state = get_store_state("SKU_001")
+
+            import random
+            jitter = random.randint(-50, 100)
+            current_sales = base_sales + jitter
+            base_sales = current_sales
+
+            stats_data = {
+                "sales": current_sales,
+                "marketShare": state.get("market_share", 18.5) if state else 18.5,
+                "competitorGap": -1.2,
+                "sentiment": 92,
+                "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
+                "price": state.get("price") if state else None,
+                "inventory": state.get("inventory") if state else None
+            }
+            yield f"data: {json.dumps(stats_data)}\n\n"
+            await asyncio.sleep(1)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
 @app.get("/history")
 async def history():
     return get_recent_incidents()

@@ -51,12 +51,11 @@ function App() {
     fetchStats();
     fetchHistory();
     const interval = setInterval(() => {
-      fetchStats();
       fetchHistory();
-    }, 5000); // Poll every 5 seconds
+    }, 5000); // Poll history every 5 seconds
 
-    const sse = new EventSource('http://localhost:8000/stream_incidents');
-    sse.onmessage = (e) => {
+    const sseIncidents = new EventSource('http://localhost:8000/stream_incidents');
+    sseIncidents.onmessage = (e) => {
       try {
         const data = JSON.parse(e.data);
         triggerAnomaly(data);
@@ -64,8 +63,20 @@ function App() {
         console.error("SSE parse error", err);
       }
     };
+
+    const sseStats = new EventSource('http://localhost:8000/stream_stats');
+    sseStats.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        setStats(prev => ({ ...prev, ...data }));
+      } catch (err) {
+        console.error("SSE stats parse error", err);
+      }
+    };
+
     return () => {
-      sse.close();
+      sseIncidents.close();
+      sseStats.close();
       clearInterval(interval);
     };
   }, []);
