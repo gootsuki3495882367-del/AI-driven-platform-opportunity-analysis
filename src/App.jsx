@@ -51,9 +51,18 @@ function App() {
     fetchStats();
     fetchHistory();
     const interval = setInterval(() => {
-      fetchStats();
       fetchHistory();
     }, 5000); // Poll every 5 seconds
+
+    const statsSse = new EventSource('http://localhost:8000/stream_stats');
+    statsSse.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        setStats(prev => ({ ...prev, ...data }));
+      } catch (err) {
+        console.error("Stats SSE parse error", err);
+      }
+    };
 
     const sse = new EventSource('http://localhost:8000/stream_incidents');
     sse.onmessage = (e) => {
@@ -66,6 +75,7 @@ function App() {
     };
     return () => {
       sse.close();
+      statsSse.close();
       clearInterval(interval);
     };
   }, []);

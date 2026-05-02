@@ -82,6 +82,11 @@ const StrategyReview = ({ lang, onClose }) => {
                         <strong className={log.attribution.revenue_impact.startsWith('+') ? 'pos' : ''}>{log.attribution.revenue_impact}</strong>
                       </div>
                     </div>
+                    {log.attribution.rag_update && (
+                      <div className="rag-update-msg">
+                        {log.attribution.rag_update}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -154,6 +159,15 @@ const StrategyReview = ({ lang, onClose }) => {
         .impact-item span { font-size: 0.6rem; color: var(--text-secondary); }
         .impact-item strong { font-size: 0.8rem; }
         .impact-item strong.pos { color: var(--success); }
+        .rag-update-msg {
+          margin-top: 10px;
+          padding: 8px;
+          background: rgba(0, 132, 61, 0.1);
+          color: var(--accent-primary);
+          border-radius: 6px;
+          font-size: 0.65rem;
+          font-weight: 700;
+        }
         .loading-state, .empty-state { text-align: center; color: var(--text-secondary); padding: 40px; font-size: 0.85rem; }
       `}</style>
     </div>
