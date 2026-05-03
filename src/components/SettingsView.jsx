@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Settings, Shield, Cpu, Bell, Globe, Save, RefreshCw } from 'lucide-react';
 
-const SettingsView = ({ lang }) => {
+const SettingsView = ({ lang, autoPilot, setAutoPilot, trustThreshold, setTrustThreshold }) => {
   const [config, setConfig] = useState({
     priceThreshold: 10,
     inventoryMin: 50,
@@ -27,7 +27,9 @@ const SettingsView = ({ lang }) => {
         speed: "Fast (Local)",
         balanced: "Balanced (Hybrid)",
         superior: "Superior (Cloud)"
-      }
+      },
+      autopilot: "Auto-Pilot Execution",
+      threshold: "Trust Threshold (%)"
     },
     zh: {
       title: "系统配置",
@@ -45,7 +47,9 @@ const SettingsView = ({ lang }) => {
         speed: "极速 (本地)",
         balanced: "平衡 (混合)",
         superior: "卓越 (云端)"
-      }
+      },
+      autopilot: "自动驾驶执行",
+      threshold: "信任阈值 (%)"
     }
   }[lang || 'en'];
 
@@ -69,6 +73,28 @@ const SettingsView = ({ lang }) => {
             <Shield size={18} />
             <h2>{t.core}</h2>
           </header>
+          <div className="toggle-group">
+            <div className="toggle-info">
+              <label>{t.autopilot}</label>
+              <p>Automatically execute RAG-approved strategies.</p>
+            </div>
+            <input
+              type="checkbox"
+              checked={autoPilot}
+              onChange={(e) => setAutoPilot(e.target.checked)}
+            />
+          </div>
+          {autoPilot && (
+            <div className="form-group" style={{marginTop: '10px'}}>
+              <label>{t.threshold}</label>
+              <input
+                type="number"
+                min="0" max="100"
+                value={trustThreshold}
+                onChange={(e) => setTrustThreshold(Number(e.target.value))}
+              />
+            </div>
+          )}
           <div className="form-group">
             <label>{t.price_label}</label>
             <input 

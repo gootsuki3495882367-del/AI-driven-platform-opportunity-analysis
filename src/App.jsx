@@ -6,6 +6,7 @@ import SegmentationModel from './components/SegmentationModel';
 import OpportunityMatrix from './components/OpportunityMatrix';
 import WhatIfSimulator from './components/WhatIfSimulator';
 import StrategyReview from './components/StrategyReview';
+import SettingsView from './components/SettingsView';
 import './App.css';
 
 function App() {
@@ -15,6 +16,7 @@ function App() {
   const [autoPilot, setAutoPilot] = useState(false);
   const [trustThreshold, setTrustThreshold] = useState(5.0);
   const [showReview, setShowReview] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [stats, setStats] = useState({
     sales: 42800,
     marketShare: 18.5,
@@ -50,10 +52,17 @@ function App() {
   useEffect(() => {
     fetchStats();
     fetchHistory();
-    const interval = setInterval(() => {
-      fetchStats();
-      fetchHistory();
-    }, 5000); // Poll every 5 seconds
+
+    const sseStats = new EventSource('http://localhost:8000/stream_stats');
+    sseStats.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (data.stats) setStats(prev => ({ ...prev, ...data.stats }));
+        if (data.history) setAlerts(data.history);
+      } catch (err) {
+        console.error("SSE stats parse error", err);
+      }
+    };
 
     const sse = new EventSource('http://localhost:8000/stream_incidents');
     sse.onmessage = (e) => {
@@ -66,7 +75,7 @@ function App() {
     };
     return () => {
       sse.close();
-      clearInterval(interval);
+      sseStats.close();
     };
   }, []);
 
@@ -110,6 +119,7 @@ function App() {
         trustThreshold={trustThreshold}
         setTrustThreshold={setTrustThreshold}
         onOpenReview={() => setShowReview(true)}
+        onOpenSettings={() => setShowSettings(true)}
       />
       <main className="main-content">
         <header className="app-header">
@@ -162,6 +172,38 @@ function App() {
         </div>
       </main>
       {showReview && <StrategyReview lang={lang} onClose={() => setShowReview(false)} />}
+      {showSettings && (
+        <div className="modal-overlay">
+          <div className="modal-content glass-panel" style={{ width: '800px' }}>
+            <div className="modal-header">
+              <div className="title-with-icon">
+                <h3>Settings</h3>
+              </div>
+              <button className="icon-btn" onClick={() => setShowSettings(false)}>Close</button>
+            </div>
+            <div className="modal-body">
+              <SettingsView
+                lang={lang}
+                autoPilot={autoPilot}
+                setAutoPilot={setAutoPilot}
+                trustThreshold={trustThreshold}
+                setTrustThreshold={setTrustThreshold}
+              />
+            </div>
+          </div>
+          <style>{`
+            .modal-overlay {
+              position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+              background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center;
+              z-index: 1000; backdrop-filter: blur(4px);
+            }
+            .modal-content { background: white; border-radius: 16px; display: flex; flex-direction: column; max-height: 90vh; }
+            .modal-header { padding: 20px; border-bottom: 1px solid var(--border-glass); display: flex; justify-content: space-between; align-items: center; }
+            .icon-btn { background: none; border: none; cursor: pointer; color: var(--text-secondary); }
+            .modal-body { padding: 0px; overflow-y: auto; }
+          `}</style>
+        </div>
+      )}
     </div>
   );
 }

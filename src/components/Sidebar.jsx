@@ -3,7 +3,7 @@ import { LayoutDashboard, PieChart, Database, Settings, BrainCircuit, CloudSun, 
 
 import { FileText } from 'lucide-react';
 
-const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrustThreshold, onOpenReview }) => {
+const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrustThreshold, onOpenReview, onOpenSettings }) => {
   const t = {
     en: {
       analytics: "MARKET ANALYTICS",
@@ -18,7 +18,8 @@ const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrus
       feed: "Platform Feed",
       autopilot: "Auto-Pilot",
       threshold: "Trust Threshold (%)",
-      review: "Strategy Review"
+      review: "Strategy Review",
+      settings: "Settings"
     },
     zh: {
       analytics: "市场分析",
@@ -33,7 +34,8 @@ const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrus
       feed: "平台馈送",
       autopilot: "自动驾驶模式",
       threshold: "信任阈值 (%)",
-      review: "策略复盘"
+      review: "策略复盘",
+      settings: "设置"
     }
   }[lang];
 
@@ -75,17 +77,8 @@ const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrus
           <button className="nav-item" onClick={onOpenReview}><FileText size={18} /> <span>{t.review}</span></button>
         </div>
 
-        <div className="nav-section autopilot-section">
-          <label className="autopilot-label">
-            {t.autopilot}
-            <input type="checkbox" className="toggle" checked={autoPilot} onChange={(e) => setAutoPilot(e.target.checked)} />
-          </label>
-          {autoPilot && (
-            <div className="threshold-input">
-              <span>{t.threshold}</span>
-              <input type="number" min="0" max="100" value={trustThreshold} onChange={(e) => setTrustThreshold(Number(e.target.value))} />
-            </div>
-          )}
+        <div className="nav-section">
+          <button className="nav-item" onClick={onOpenSettings}><Settings size={18} /> <span>{t.settings}</span></button>
         </div>
       </nav>
 
@@ -204,37 +197,6 @@ const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrus
           background: var(--accent-primary);
         }
 
-        .autopilot-section {
-          background: #f8fafc;
-          padding: 12px;
-          border-radius: 12px;
-          border: 1px solid #e2e8f0;
-          margin-top: auto;
-        }
-
-        .autopilot-label {
-          display: flex !important;
-          justify-content: space-between !important;
-          align-items: center;
-          color: var(--accent-primary) !important;
-          padding: 0 !important;
-        }
-
-        .threshold-input {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-size: 0.7rem;
-          margin-top: 10px;
-        }
-
-        .threshold-input input {
-          width: 50px;
-          padding: 4px;
-          border: 1px solid #cbd5e1;
-          border-radius: 4px;
-          text-align: right;
-        }
       `}</style>
     </aside>
   );

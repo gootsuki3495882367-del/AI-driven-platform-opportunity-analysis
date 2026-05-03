@@ -9,6 +9,28 @@ WATCH_DIR = os.path.join(os.path.dirname(__file__), "data_source")
 PLATFORMS = ["Aldi", "Metro", "Freshippo", "Dingdong"]
 ANOMALY_TYPES = ["Pricing Deviation", "Stock Out Risk", "Competitor Promotion", "In-Store Traffic Spike"]
 
+def simulate_what_if(price_change, inventory_change):
+    # Mock Simulation Logic
+    base_market_share = 18.5
+    base_revenue = 42800
+
+    # Elasticity models:
+    # Price down -> Share up, Revenue may vary
+    # Inventory up -> Minor Share up, Revenue stable
+
+    share_impact = (-price_change * 0.15) + (inventory_change * 0.05)
+    rev_impact = (price_change * 0.5) + (inventory_change * 0.2)
+
+    new_market_share = base_market_share + share_impact
+    new_revenue = base_revenue * (1 + rev_impact/100)
+
+    return {
+        "predicted_share": round(new_market_share, 1),
+        "predicted_revenue": round(new_revenue, 0),
+        "share_change": round(share_impact, 1),
+        "revenue_change": round(rev_impact, 1)
+    }
+
 def generate_anomaly():
     """Generates a realistic retail anomaly event."""
     platform = random.choice(PLATFORMS)
