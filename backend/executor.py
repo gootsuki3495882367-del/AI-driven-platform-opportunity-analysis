@@ -39,12 +39,26 @@ class ActionExecutor:
         time.sleep(1) # Network simulation
         
         # Apply changes to actual DB (if applicable)
+        estimated_impact = "Recovery expected within 4 hours"
+
         if "new_price" in strategy_details:
-            # We already updated it from api_server in previous flow, but to be robust:
             update_store_state("SKU_001", price=strategy_details["new_price"])
+            estimated_impact = "Market Share recovery (+0.5%) expected within 2 hours"
+        elif "title" in strategy_details:
+            title = strategy_details["title"].lower()
+            if "price" in title or "降价" in title or "match" in title:
+                # Default behavior for price drop actions: lower price to match competitor logic
+                from db_manager import get_store_state
+                state = get_store_state("SKU_001")
+                if state:
+                    current_price = state.get("price", 19.99)
+                    # For demo purposes, we will reduce price by 10%
+                    new_price = round(current_price * 0.9, 2)
+                    update_store_state("SKU_001", price=new_price)
+                    strategy_details["new_price"] = new_price
+                    estimated_impact = "Market Share recovery (+1.2%) expected within 4 hours"
 
         # Log to executed_actions
-        estimated_impact = "Recovery expected within 4 hours"
         log_executed_action(strategy_id, api_payload["action"], strategy_details, estimated_impact)
 
         # Simulate Success
