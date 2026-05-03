@@ -52,7 +52,8 @@ class ActionExecutor:
             "status": "SUCCESS",
             "transaction_id": f"TXN_{int(time.time())}",
             "applied_changes": strategy_details,
-            "audit_trail": "Logged to Immutable Storage"
+            "audit_trail": "Logged to Immutable Storage",
+            "timestamp": time.time()
         }
 
 if __name__ == "__main__":

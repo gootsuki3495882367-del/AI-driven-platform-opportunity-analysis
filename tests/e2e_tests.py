@@ -37,12 +37,17 @@ async def main():
             await page.wait_for_selector('text=Predicted Share')
             print("What-If Simulator verified.")
 
-            print("Verifying Auto-Pilot Controls in Sidebar...")
-            # Toggle Auto-Pilot
-            await page.click('text=Auto-Pilot')
+            print("Verifying Auto-Pilot Controls in Settings...")
+            # Open Settings from Sidebar
+            await page.click('text=Settings')
+            await asyncio.sleep(1)
+            # Toggle Auto-Pilot in modal by clicking the checkbox
+            await page.check('input[type="checkbox"]:first-of-type')
             await asyncio.sleep(1)
             # Find threshold input
             await page.wait_for_selector('text=Trust Threshold (%)')
+            # Close Modal
+            await page.click('button:has-text("Close")')
             print("Auto-Pilot toggles verified.")
 
             print("Verifying Strategy Review Modal...")

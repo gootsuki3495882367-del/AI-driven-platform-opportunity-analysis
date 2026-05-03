@@ -63,6 +63,7 @@ const IntelligenceRadar = ({ alerts, lang }) => {
               stroke="var(--danger)"
               fill="var(--danger)"
               fillOpacity={0.4}
+              dot={{ r: 4, fill: 'var(--danger)' }}
             />
           </RadarChart>
         </ResponsiveContainer>

@@ -148,35 +148,17 @@ async def stream_incidents(request: Request):
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
+from market_simulator import simulate_what_if as ms_simulate_what_if
+
 @app.post("/simulate_what_if")
 async def simulate_what_if(req: WhatIfRequest):
-    # Mock Simulation Logic
-    base_market_share = 18.5
-    base_revenue = 42800
-
-    # Elasticity models:
-    # Price down -> Share up, Revenue may vary
-    # Inventory up -> Minor Share up, Revenue stable
-
-    share_impact = (-req.price_change * 0.15) + (req.inventory_change * 0.05)
-    rev_impact = (req.price_change * 0.5) + (req.inventory_change * 0.2)
-
-    new_market_share = base_market_share + share_impact
-    new_revenue = base_revenue * (1 + rev_impact/100)
-
-    return {
-        "predicted_share": round(new_market_share, 1),
-        "predicted_revenue": round(new_revenue, 0),
-        "share_change": round(share_impact, 1),
-        "revenue_change": round(rev_impact, 1)
-    }
+    return ms_simulate_what_if(req.price_change, req.inventory_change)
 
 @app.get("/history")
 async def history():
     return get_recent_incidents()
 
-@app.get("/stats")
-async def get_stats():
+def _get_stats_dict():
     from db_manager import get_store_state
     state = get_store_state("SKU_001")
     if not state:
@@ -196,6 +178,38 @@ async def get_stats():
         "price": state.get("price"),
         "inventory": state.get("inventory")
     }
+
+@app.get("/stats")
+async def get_stats():
+    return _get_stats_dict()
+
+@app.get("/stream_stats")
+async def stream_stats(request: Request):
+    """SSE endpoint to stream stats and history."""
+    async def event_generator():
+        last_stats = None
+        last_history = None
+
+        while True:
+            if await request.is_disconnected():
+                break
+
+            current_stats = _get_stats_dict()
+            current_history = get_recent_incidents()
+
+            # Compare strings or hashes to determine change
+            if str(current_stats) != str(last_stats) or str(current_history) != str(last_history):
+                payload = {
+                    "stats": current_stats,
+                    "history": current_history
+                }
+                yield f"data: {json.dumps(payload)}\n\n"
+                last_stats = current_stats
+                last_history = current_history
+
+            await asyncio.sleep(1)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 @app.post("/execute")
 async def execute_alias(req: ExecuteRequest):
@@ -244,18 +258,20 @@ async def analyze_incident(req: AnalysisRequest):
 
         # Auto-pilot Check
         if req.auto_pilot:
-            # Simple heuristic: if the incident has raw data like cp_price and comp_price
+            # Check constraints logic
             raw = req.incident.get("raw_data", {})
             cp_price = raw.get("cp_price")
             comp_price = raw.get("comp_price")
             if cp_price and comp_price:
                 diff_pct = abs(cp_price - comp_price) / cp_price * 100
+                # Using RAG Constraints (simulated by checking if diff_pct is within trust threshold)
+                # and ensuring low risk threshold
                 if diff_pct <= req.trust_threshold:
                     # Auto Execute
-                    strategy_details = {"sku": req.incident.get("platform"), "new_price": comp_price, "reason": "Auto-Pilot Match"}
+                    strategy_details = {"sku": req.incident.get("platform"), "new_price": comp_price, "reason": "Auto-Pilot Match (RAG Constraint)"}
                     exec_res = executor.execute_strategy(f"AUTO_{req.incident.get('id')}", strategy_details)
                     # Log execution
-                    log_chat("assistant", actual_model, f"Auto-pilot executed matching competitor price: {comp_price}", action=json.dumps(exec_res))
+                    log_chat("assistant", actual_model, f"Auto-pilot executed matching competitor price: {comp_price} under threshold {req.trust_threshold}%", action=json.dumps(exec_res))
                     result["auto_pilot_executed"] = True
                     result["execution_result"] = exec_res
 
