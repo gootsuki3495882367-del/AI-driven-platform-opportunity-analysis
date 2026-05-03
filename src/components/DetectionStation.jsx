@@ -96,8 +96,8 @@ const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang, onExecuteSucc
             <span className="change positive">+0.8%</span>
           </div>
           <div className="stat-card">
-            <span className="label">{t.score}</span>
-            <span className="value">84</span>
+            <span className="label">{lang === 'en' ? 'COMPETITOR GAP' : '价格差距'}</span>
+            <span className="value">{stats.competitorGap}%</span>
             <span className="change neutral">{t.stable}</span>
           </div>
         </div>

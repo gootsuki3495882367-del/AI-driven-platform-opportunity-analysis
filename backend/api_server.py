@@ -111,11 +111,14 @@ def get_client(model_id: str):
 # --- ENDPOINTS ---
 
 from rag_engine import MarketMatrixRAG
-from db_manager import log_chat, log_incident, get_recent_incidents, get_audit_logs
+from db_manager import log_chat, log_incident, get_recent_incidents, get_audit_logs, init_db
 from executor import ActionExecutor
 
 rag_engine = MarketMatrixRAG()
 executor = ActionExecutor()
+
+# Initialize Database on startup
+init_db()
 
 WATCH_DIR = os.path.join(os.path.dirname(__file__), "data_source")
 
@@ -187,10 +190,16 @@ async def get_stats():
             "sentiment": 92,
             "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
         }
+
+    # Calculate Competitor Gap dynamically
+    base_comp_price = 19.99
+    our_price = state.get("price", 19.99)
+    gap_value = round(((our_price - base_comp_price) / base_comp_price) * 100, 1)
+
     return {
         "sales": 42800, # Mock revenue
         "marketShare": state.get("market_share", 18.5),
-        "competitorGap": -1.2,
+        "competitorGap": gap_value,
         "sentiment": 92,
         "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
         "price": state.get("price"),
@@ -219,13 +228,17 @@ async def analyze_incident(req: AnalysisRequest):
     Your task is to analyze market incidents based on the following STRATEGIC CONSTRAINTS:
     {context}
     
-    CRITICAL: Citations are required. If a constraint applies, mention it.
+    CRITICAL: Citations are required. If a constraint applies, mention it. You must generate exactly 3 strategic recommendations.
     
     Language: {req.lang}
     Output JSON format: {{
         "text": "Brief Summary citing constraints",
         "details": [{{ "label": "Label", "value": "Value" }}],
-        "solutions": [{{ "id": "S1", "title": "Title", "desc": "Desc citing rules", "pros": "Pros", "cons": "Cons" }}]
+        "solutions": [
+            {{ "id": "S1", "title": "Recommendation 1", "desc": "Desc citing rules", "pros": "Pros", "cons": "Cons" }},
+            {{ "id": "S2", "title": "Recommendation 2", "desc": "Desc citing rules", "pros": "Pros", "cons": "Cons" }},
+            {{ "id": "S3", "title": "Recommendation 3", "desc": "Desc citing rules", "pros": "Pros", "cons": "Cons" }}
+        ]
     }}
     """
     
@@ -265,7 +278,11 @@ async def analyze_incident(req: AnalysisRequest):
         return {
             "text": f"[FALLBACK] Detection: {req.incident.get('type')}. Rules cited: {context}",
             "details": [{"label": "Provider", "value": req.model}],
-            "solutions": [{"id": "S1", "title": "Recovery Protocol", "desc": "Manual review required.", "pros": "Safe", "cons": "Non-AI"}]
+            "solutions": [
+                {"id": "S1", "title": "Price Match Strategy", "desc": "Match competitor price immediately to stop share loss.", "pros": "Fast recovery", "cons": "Margin hit"},
+                {"id": "S2", "title": "Bundle Promotion", "desc": "Offer buy-1-get-1 to increase perceived value without dropping base price.", "pros": "Preserves brand value", "cons": "Slower impact"},
+                {"id": "S3", "title": "Inventory Restrict", "desc": "Limit inventory availability to drive urgency.", "pros": "Maintains margin", "cons": "High risk of stockout"}
+            ]
         }
 
 @app.post("/execute_action")

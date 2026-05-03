@@ -2,7 +2,7 @@ import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Users, Target, UserPlus } from 'lucide-react';
 
-const SegmentationModel = ({ lang }) => {
+const SegmentationModel = ({ lang, stats }) => {
   const t = {
     en: {
       title: "CONSUMER SEGMENTATION MODEL",
@@ -28,9 +28,16 @@ const SegmentationModel = ({ lang }) => {
     }
   }[lang || 'en'];
 
+  // Calculate dynamic segmentation based on price/marketShare
+  const baseLoyal = 45;
+  const baseDiscount = 30;
+  const priceDiscount = stats?.competitorGap ? (stats.competitorGap < 0 ? -stats.competitorGap * 2 : 0) : 0;
+  const discountValue = Math.min(60, baseDiscount + priceDiscount);
+  const loyalValue = Math.max(20, baseLoyal - priceDiscount * 0.5);
+
   const data = [
-    { name: t.loyal, value: 45, color: '#00843d' },
-    { name: t.discount, value: 30, color: '#ffb81c' },
+    { name: t.loyal, value: loyalValue, color: '#00843d' },
+    { name: t.discount, value: discountValue, color: '#ffb81c' },
     { name: t.occasional, value: 15, color: '#64748b' },
     { name: t.new, value: 10, color: '#10b981' }
   ];
