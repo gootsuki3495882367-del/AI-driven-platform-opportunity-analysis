@@ -197,6 +197,54 @@ async def get_stats():
         "inventory": state.get("inventory")
     }
 
+@app.get("/stream_stats")
+async def stream_stats(request: Request):
+    """SSE endpoint to stream store stats to the frontend."""
+    async def event_generator():
+        from db_manager import get_store_state
+        last_state = None
+        while True:
+            if await request.is_disconnected():
+                break
+
+            state = get_store_state("SKU_001") or {}
+            current_state = {
+                "sales": 42800,
+                "marketShare": state.get("market_share", 18.5),
+                "competitorGap": -1.2,
+                "sentiment": 92,
+                "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
+                "price": state.get("price"),
+                "inventory": state.get("inventory")
+            }
+
+            if current_state != last_state:
+                yield f"data: {json.dumps(current_state)}\n\n"
+                last_state = current_state
+
+            await asyncio.sleep(1)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+@app.get("/stream_history")
+async def stream_history(request: Request):
+    """SSE endpoint to stream recent incidents to the frontend."""
+    async def event_generator():
+        last_history = None
+        while True:
+            if await request.is_disconnected():
+                break
+
+            current_history = get_recent_incidents()
+
+            if current_history != last_history:
+                yield f"data: {json.dumps(current_history)}\n\n"
+                last_history = current_history
+
+            await asyncio.sleep(1)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
 @app.post("/execute")
 async def execute_alias(req: ExecuteRequest):
     """Alias for execute_action used by some frontend scripts."""
