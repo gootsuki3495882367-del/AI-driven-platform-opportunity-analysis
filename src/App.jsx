@@ -35,38 +35,43 @@ function App() {
     }
   };
 
-  const fetchHistory = async () => {
-    try {
-      const res = await fetch('http://localhost:8000/history');
-      if (res.ok) {
-        const data = await res.json();
-        setAlerts(data);
-      }
-    } catch (e) {
-      console.error("Failed to fetch history", e);
-    }
-  };
-
   useEffect(() => {
     fetchStats();
-    fetchHistory();
-    const interval = setInterval(() => {
-      fetchStats();
-      fetchHistory();
-    }, 5000); // Poll every 5 seconds
 
-    const sse = new EventSource('http://localhost:8000/stream_incidents');
-    sse.onmessage = (e) => {
+    const sseStats = new EventSource('http://localhost:8000/stream_stats');
+    sseStats.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        setStats(prev => ({ ...prev, ...data }));
+      } catch (err) {
+        console.error("SSE stats parse error", err);
+      }
+    };
+
+    const sseHistory = new EventSource('http://localhost:8000/stream_history');
+    sseHistory.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        setAlerts(data);
+      } catch (err) {
+        console.error("SSE history parse error", err);
+      }
+    };
+
+    const sseIncidents = new EventSource('http://localhost:8000/stream_incidents');
+    sseIncidents.onmessage = (e) => {
       try {
         const data = JSON.parse(e.data);
         triggerAnomaly(data);
       } catch (err) {
-        console.error("SSE parse error", err);
+        console.error("SSE incidents parse error", err);
       }
     };
+
     return () => {
-      sse.close();
-      clearInterval(interval);
+      sseStats.close();
+      sseHistory.close();
+      sseIncidents.close();
     };
   }, []);
 
