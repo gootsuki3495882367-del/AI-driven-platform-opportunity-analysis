@@ -275,39 +275,42 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
           overflow: hidden;
           background: white;
           border-left: 1px solid var(--border-glass);
-          height: 100%;
+          height: 600px; /* Fixed height to prevent infinite growth */
+          border-radius: 16px;
+          box-shadow: 0 4px 20px rgba(0,0,0,0.05);
         }
 
         .agent-header {
-          padding: 15px 20px;
+          padding: 12px 16px;
           display: flex;
           justify-content: space-between;
           align-items: center;
           border-bottom: 1px solid var(--border-glass);
+          flex-shrink: 0;
         }
 
         .agent-title {
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: 8px;
           flex: 1;
         }
 
         .model-selector {
           display: flex;
-          gap: 6px;
+          gap: 4px;
           background: #f1f5f9;
-          padding: 4px;
-          border-radius: 10px;
+          padding: 3px;
+          border-radius: 8px;
           flex-wrap: wrap;
         }
 
         .model-btn {
           border: none;
           background: transparent;
-          font-size: 0.6rem;
-          padding: 6px 12px;
-          border-radius: 8px;
+          font-size: 0.55rem;
+          padding: 4px 8px;
+          border-radius: 6px;
           cursor: pointer;
           color: var(--text-secondary);
           font-weight: 700;
@@ -318,25 +321,25 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
         .model-btn.active {
           background: white;
           color: var(--accent-primary);
-          box-shadow: 0 4px 8px rgba(0,0,0,0.06);
+          box-shadow: 0 2px 4px rgba(0,0,0,0.04);
         }
 
         .msg-model-tag {
-          font-size: 0.55rem;
+          font-size: 0.5rem;
           font-weight: 800;
           color: var(--accent-primary);
           text-transform: uppercase;
           letter-spacing: 0.5px;
-          margin-bottom: 4px;
+          margin-bottom: 2px;
           opacity: 0.8;
         }
 
         .agent-status {
-          font-size: 0.65rem;
+          font-size: 0.6rem;
           color: var(--text-secondary);
           display: flex;
           align-items: center;
-          gap: 6px;
+          gap: 4px;
           white-space: nowrap;
         }
 
@@ -344,27 +347,28 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
 
         .chat-window {
           flex: 1;
-          padding: 20px;
+          padding: 12px;
           overflow-y: auto;
           display: flex;
           flex-direction: column;
-          gap: 15px;
+          gap: 12px;
+          background: #fafafa;
         }
 
         .message-bubble {
           display: flex;
-          gap: 12px;
-          max-width: 90%;
+          gap: 8px;
+          max-width: 95%;
         }
 
         .message-bubble.assistant { align-self: flex-start; }
         .message-bubble.user { align-self: flex-end; flex-direction: row-reverse; }
 
         .msg-icon {
-          width: 28px;
-          height: 28px;
+          width: 24px;
+          height: 24px;
           border-radius: 50%;
-          background: #f8fafc;
+          background: white;
           border: 1px solid var(--border-glass);
           display: flex;
           align-items: center;
@@ -373,34 +377,36 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
         }
 
         .msg-content {
-          padding: 12px 16px;
-          border-radius: 12px;
-          background: #f8fafc;
-          font-size: 0.85rem;
+          padding: 8px 12px;
+          border-radius: 10px;
+          background: white;
+          font-size: 0.8rem;
           border: 1px solid var(--border-glass);
           color: var(--text-primary);
+          box-shadow: 0 2px 4px rgba(0,0,0,0.02);
         }
 
         .user .msg-content {
           background: var(--accent-primary);
           color: white;
           border: none;
+          box-shadow: 0 4px 10px rgba(0, 132, 61, 0.15);
         }
 
         .analysis-grid {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 6px;
-          margin-top: 12px;
+          gap: 4px;
+          margin-top: 8px;
         }
 
         .detail-pill {
-          background: white;
-          padding: 6px 10px;
-          border-radius: 6px;
+          background: #f8fafc;
+          padding: 4px 8px;
+          border-radius: 4px;
           display: flex;
           justify-content: space-between;
-          font-size: 0.65rem;
+          font-size: 0.6rem;
           border: 1px solid #e2e8f0;
         }
 
@@ -408,24 +414,24 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
         .detail-pill .v { color: var(--accent-primary); font-weight: 800; }
 
         .solutions-container {
-          margin-top: 15px;
-          padding-top: 15px;
+          margin-top: 10px;
+          padding-top: 10px;
           border-top: 1px solid #e2e8f0;
         }
 
         .solutions-container header {
-          font-size: 0.6rem;
+          font-size: 0.55rem;
           color: var(--text-secondary);
-          margin-bottom: 10px;
-          letter-spacing: 1px;
+          margin-bottom: 8px;
+          letter-spacing: 0.5px;
           font-weight: 700;
         }
 
         .solution-card {
-          background: white;
-          padding: 12px;
-          border-radius: 8px;
-          margin-bottom: 8px;
+          background: #f8fafc;
+          padding: 10px;
+          border-radius: 6px;
+          margin-bottom: 6px;
           border: 1px solid #e2e8f0;
         }
 
@@ -433,16 +439,16 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
           display: flex;
           justify-content: space-between;
           align-items: center;
-          margin-bottom: 6px;
+          margin-bottom: 4px;
         }
 
-        .solution-card p { font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 8px; line-height: 1.4; }
+        .solution-card p { font-size: 0.7rem; color: var(--text-secondary); margin-bottom: 6px; line-height: 1.3; }
 
         .pros-cons {
           display: flex;
           flex-direction: column;
-          gap: 2px;
-          font-size: 0.6rem;
+          gap: 1px;
+          font-size: 0.55rem;
           font-weight: 600;
         }
 
@@ -453,9 +459,9 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
           background: var(--accent-primary);
           border: none;
           color: white;
-          font-size: 0.6rem;
+          font-size: 0.55rem;
           font-weight: 800;
-          padding: 4px 10px;
+          padding: 3px 8px;
           border-radius: 4px;
           cursor: pointer;
           display: flex;
@@ -466,61 +472,64 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
         .confirm-btn {
           width: 100%;
           justify-content: center;
-          padding: 10px;
-          margin-top: 10px;
+          padding: 8px;
+          margin-top: 8px;
           background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
-          font-size: 0.75rem;
+          font-size: 0.7rem;
         }
 
         .second-analysis-box {
-          margin-top: 12px;
-          padding: 12px;
+          margin-top: 8px;
+          padding: 10px;
           background: #fffcf0;
           border: 1px solid #ffb81c44;
-          border-radius: 8px;
+          border-radius: 6px;
         }
 
         .second-analysis-box header {
-           display: flex; align-items: center; gap: 6px;
-           font-size: 0.7rem; color: var(--accent-secondary); margin-bottom: 8px; font-weight: bold;
+           display: flex; align-items: center; gap: 4px;
+           font-size: 0.65rem; color: var(--accent-secondary); margin-bottom: 6px; font-weight: bold;
         }
 
         .chat-input-area {
-          padding: 20px;
+          padding: 12px 16px;
           border-top: 1px solid #e2e8f0;
           display: flex;
-          gap: 12px;
+          gap: 8px;
+          background: white;
+          flex-shrink: 0;
         }
 
         input {
           flex: 1;
-          background: white;
+          background: #f8fafc;
           border: 1px solid #cbd5e1;
-          border-radius: 10px;
-          padding: 12px 18px;
+          border-radius: 8px;
+          padding: 8px 14px;
           color: var(--text-primary);
           outline: none;
-          font-size: 0.85rem;
+          font-size: 0.8rem;
           transition: border-color 0.2s;
         }
 
-        input:focus { border-color: var(--accent-primary); }
+        input:focus { border-color: var(--accent-primary); background: white; }
 
         .send-btn {
           background: var(--accent-primary);
           border: none;
-          width: 45px;
-          height: 45px;
-          border-radius: 10px;
+          width: 36px;
+          height: 36px;
+          border-radius: 8px;
           display: flex;
           align-items: center;
           justify-content: center;
           color: white;
           cursor: pointer;
           transition: all 0.2s;
+          flex-shrink: 0;
         }
 
-        .send-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0, 132, 61, 0.2); }
+        .send-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0, 132, 61, 0.2); }
       `}</style>
     </section>
   );
