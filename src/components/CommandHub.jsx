@@ -399,11 +399,13 @@ const CommandHub = () => {
 
       <style>{`
         .command-hub {
-          padding: 10px;
+          padding: 10px 250px 10px 10px; /* Added 250px right padding to prevent tooltip clipping */
           display: flex;
           flex-direction: column;
           gap: 24px;
+          overflow-x: visible; /* Ensure content can overflow horizontally */
         }
+
 
         .view-header { display: flex; justify-content: space-between; align-items: flex-end; }
         .view-header h1 { font-size: 1.5rem; font-weight: 800; color: var(--text-primary); text-transform: uppercase; letter-spacing: -0.5px; }
@@ -513,7 +515,7 @@ const CommandHub = () => {
           width: 240px;
           box-shadow: 0 10px 30px rgba(0,0,0,0.2);
           border: 1px solid #cbd5e1;
-          z-index: 20;
+          z-index: 999;
           opacity: 0;
           visibility: hidden;
           transition: all 0.2s ease-in-out;
@@ -701,7 +703,7 @@ const CommandHub = () => {
           width: 210px;
           box-shadow: 0 10px 30px rgba(0,0,0,0.2);
           border: 1px solid #cbd5e1;
-          z-index: 20;
+          z-index: 999;
           opacity: 0;
           visibility: hidden;
           transition: all 0.2s ease-in-out;

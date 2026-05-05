@@ -5,8 +5,10 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
   const [models, setModels] = useState([
     { id: 'DeepSeek-V3', name: 'DeepSeek-V3', provider: 'Local (CN)', logic: lang === 'en' ? 'Strategic' : '战略分析型' },
     { id: 'Qwen-Max', name: 'Qwen-Max', provider: 'Alibaba', logic: lang === 'en' ? 'Commercial' : '商业优化型' },
-    { id: 'GPT-4o', name: 'Azure GPT-4o', provider: 'Global', logic: lang === 'en' ? 'Superior' : '跨国决策型' }
+    { id: 'GPT-4o', name: 'Azure GPT-4o', provider: 'Global', logic: lang === 'en' ? 'Superior' : '跨国决策型' },
+    { id: 'Local-Detecting', name: 'Local (Detecting...)', provider: 'Local', logic: lang === 'en' ? 'Scanning' : '正在检测...' }
   ]);
+
 
   const [selectedModel, setSelectedModel] = useState('DeepSeek-V3');
 
@@ -89,7 +91,7 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
       }
     };
     analyzeAlert();
-  }, [activeAlert, selectedModel, lang]);
+  }, [activeAlert]); // Only re-analyze when a NEW alert arrives, not on model/lang switch
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -101,7 +103,11 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
       const response = await fetch('http://localhost:8000/execute_action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ strategy_id: solution.id || 'MANUAL', strategy_details: { title: solution.title } })
+        body: JSON.stringify({ 
+          strategy_id: solution.id || 'MANUAL', 
+          strategy_details: { title: solution.title },
+          lang: lang 
+        })
       });
       await response.json();
       if (typeof onExecuteSuccess === 'function') onExecuteSuccess();

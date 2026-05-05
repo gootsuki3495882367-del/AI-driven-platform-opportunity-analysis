@@ -53,6 +53,7 @@ class ExecuteRequest(BaseModel):
     details: Optional[dict] = None
     sku_id: str = "SKU_001"
     dry_run: bool = False
+    lang: str = "en"
 
 class PolicyRequest(BaseModel):
     id: Optional[int] = None
@@ -72,23 +73,28 @@ import requests as http_requests
 def get_ollama_models():
     """Checks for local Ollama instance and returns available models."""
     try:
-        response = http_requests.get("http://localhost:11434/api/tags", timeout=1)
+        response = http_requests.get("http://localhost:11434/api/tags", timeout=3)
         if response.status_code == 200:
             models = response.json().get("models", [])
+            if not models:
+                return [{"id": "Local-Ollama-Empty", "name": "L-Model (No Tags)", "provider": "Ollama", "logic": "Offline"}]
             return [{"id": f"Local-{m['name']}", "name": f"L-Model: {m['name']}", "provider": "Ollama (Local)", "logic": "Private"} for m in models]
     except:
-        return []
+        # Return a disabled/indicator model so user knows the option exists
+        return [{"id": "Local-Offline", "name": "Local Ollama (Offline)", "provider": "Local", "logic": "Disabled"}]
     return []
+
 
 @app.get("/available_models")
 async def available_models():
     cloud_models = [
         {"id": "DeepSeek-V3", "name": "DeepSeek-V3", "provider": "DeepSeek", "logic": "Strategic"},
         {"id": "Qwen-Max", "name": "Qwen-Max", "provider": "Alibaba", "logic": "Commercial"},
-        {"id": "GPT-4o", "name": "GPT-4o", "provider": "OpenAI", "logic": "Superior"}
+        {"id": "GPT-4o", "name": "Azure GPT-4o", "provider": "OpenAI", "logic": "Superior"}
     ]
     local_models = get_ollama_models()
     return cloud_models + local_models
+
 
 # --- PROVIDER CONFIGURATION ---
 def get_client(model_id: str):
@@ -327,7 +333,12 @@ async def execute_action(req: ExecuteRequest):
     sid = req.strategy_id or req.action_id or "MANUAL"
     sdetails = req.strategy_details or req.details or {}
     exec_res = executor.execute_strategy(sid, sdetails, sku_id=req.sku_id, dry_run=req.dry_run)
-    log_chat("assistant", "System", f"Execution for {sid} on {req.sku_id}", action=json.dumps(exec_res), sku_id=req.sku_id)
+    
+    log_msg = f"Execution for {sid} on {req.sku_id}"
+    if req.lang == 'zh':
+        log_msg = f"对 {req.sku_id} 执行操作: {sid}"
+        
+    log_chat("assistant", "System", log_msg, action=json.dumps(exec_res), sku_id=req.sku_id)
     return exec_res
 
 
@@ -398,21 +409,38 @@ async def analyze_incident(req: AnalysisRequest):
     rag_result = rag_engine.analyze({**req.incident, "sku_id": req.sku_id})
     context = rag_result["grounding_context"]
 
-    system_prompt = f"""
-    You are the CP Intelligence Agent.
-    Your task is to analyze market incidents based on the following STRATEGIC CONSTRAINTS:
-    {context}
+    if req.lang == "zh":
+        system_prompt = f"""你是正大集团的智能分析助手。
+请根据以下策略约束来分析市场事件：
+{context}
 
-    CRITICAL: Citations are required. If a constraint applies, mention it.
-    Include the SKU ID ({req.sku_id}) in your analysis context.
+分析要求：
+1. 用中文回答，引用相关策略约束
+2. 提及涉及的产品 SKU: {req.sku_id}
+3. 不要直接输出原始字段名
 
-    Language: {req.lang}
-    Output JSON format: {{
-        "text": "Brief Summary citing constraints",
-        "details": [{{"label": "Label", "value": "Value"}}],
-        "solutions": [{{"id": "S1", "title": "Title", "desc": "Desc citing rules", "pros": "Pros", "cons": "Cons"}}]
-    }}
-    """
+请以 JSON 格式输出：
+{{
+    "text": "简短摘要（引用策略约束）",
+    "details": [{{"label": "指标名称", "value": "数值"}}],
+    "solutions": [{{"id": "S1", "title": "方案名称", "desc": "方案描述", "pros": "优势", "cons": "风险"}}]
+}}"""
+    else:
+        system_prompt = f"""You are the CP Intelligence Agent.
+Analyze market incidents using these STRATEGIC CONSTRAINTS:
+{context}
+
+Rules:
+1. Cite relevant constraints in your analysis
+2. Include SKU ID ({req.sku_id}) in context
+3. Never output raw field names (Dimension_Price etc), use natural descriptions
+
+Output JSON format:
+{{
+    "text": "Brief summary citing constraints",
+    "details": [{{"label": "Label", "value": "Value"}}],
+    "solutions": [{{"id": "S1", "title": "Title", "desc": "Description citing rules", "pros": "Pros", "cons": "Cons"}}]
+}}"""
 
     user_prompt = f"Incident Detected: {json.dumps(req.incident)}"
 
@@ -437,18 +465,30 @@ async def analyze_incident(req: AnalysisRequest):
                 if diff_pct <= req.trust_threshold:
                     strategy_details = {"sku": req.incident.get("platform"), "new_price": comp_price, "reason": "Auto-Pilot Match"}
                     exec_res = executor.execute_strategy(f"AUTO_{req.incident.get('id')}", strategy_details, sku_id=req.sku_id)
-                    log_chat("assistant", actual_model, f"Auto-pilot executed matching competitor price: {comp_price}", action=json.dumps(exec_res), sku_id=req.sku_id)
+                    
+                    log_msg = f"Auto-pilot executed matching competitor price: {comp_price}"
+                    if req.lang == 'zh':
+                        log_msg = f"自动驾驶已执行，匹配竞品价格: {comp_price}"
+                        
+                    log_chat("assistant", actual_model, log_msg, action=json.dumps(exec_res), sku_id=req.sku_id)
                     result["auto_pilot_executed"] = True
                     result["execution_result"] = exec_res
 
         return result
     except Exception as e:
         print(f"API Error: {str(e)}")
+        if req.lang == 'zh':
+            return {
+                "text": f"[兜底方案] 检测到: {req.incident.get('type')}。引用的规则: {context}",
+                "details": [{"label": "模型提供商", "value": req.model}],
+                "solutions": [{"id": "S1", "title": "恢复协议", "desc": "需要人工审核。", "pros": "安全", "cons": "非 AI 生成"}]
+            }
         return {
             "text": f"[FALLBACK] Detection: {req.incident.get('type')}. Rules cited: {context}",
             "details": [{"label": "Provider", "value": req.model}],
             "solutions": [{"id": "S1", "title": "Recovery Protocol", "desc": "Manual review required.", "pros": "Safe", "cons": "Non-AI"}]
         }
+
 
 
 @app.get("/strategy_review")
@@ -473,25 +513,48 @@ async def chat(req: ChatRequest):
     client = get_client(req.model)
     actual_model = req.model.replace("Local-", "") if "Local" in req.model else ("deepseek-chat" if "DeepSeek" in req.model else "qwen-max")
 
-    # Enrich system prompt with portfolio context
+    # Build a conversational system prompt
+    # Keep portfolio data minimal to avoid confusing small local models
     portfolio_brief = rag_engine.get_portfolio_brief()
-    system_content = (
-        "You are the CP Group Intelligence AI. Professional, concise retail expert. "
-        "Keep answers short (under 3 sentences). "
-        f"You have access to this portfolio data:\n{portfolio_brief}\n\n"
-        f"Reply in: {req.lang}."
-    )
+
+    if req.lang == "zh":
+        system_content = (
+            "你是 CP 集团智能助手，名为「正大智脑」。你既是零售行业的专家，也是一个友善的对话伙伴。\n"
+            "规则：\n"
+            "1. 当用户进行日常对话（如打招呼、闲聊）时，请友善、自然地回应。\n"
+            "2. 当用户询问业务相关问题（价格、竞品、策略）时，请基于以下数据进行专业分析。\n"
+            "3. 不要直接输出原始的数据字段名（如 Dimension_Price），请用自然语言描述。\n\n"
+            f"当前产品组合数据：\n{portfolio_brief}\n\n"
+            "CRITICAL INSTRUCTION: You MUST answer entirely in Simplified Chinese (简体中文). "
+            "Do NOT use English under any circumstances, even if the data contains English. "
+            "所有回复必须 100% 使用中文！"
+        )
+    else:
+        system_content = (
+            "You are the CP Group Intelligence AI assistant, called 'CP Brain'. "
+            "You are both a retail industry expert and a friendly conversational partner.\n"
+            "Rules:\n"
+            "1. For casual conversation (greetings, small talk), respond naturally and warmly.\n"
+            "2. For business questions (pricing, inventory, competitors, strategy), analyze using the data below.\n"
+            "3. Keep responses concise (usually under 5 sentences).\n"
+            "4. Never output raw field names (like Dimension_Price). Use natural language.\n\n"
+            f"Current portfolio overview:\n{portfolio_brief}"
+        )
 
     messages = [{"role": "system", "content": system_content}]
-    for m in req.messages:
-        messages.append({"role": m.role, "content": m.content})
+    for i, m in enumerate(req.messages):
+        content = m.content
+        # For small models, appending the rule to the very last user message is the most effective way
+        if req.lang == "zh" and m.role == "user" and i == len(req.messages) - 1:
+            content += "\n\n[指令：你必须完全使用中文(Simplified Chinese)进行回复，绝对不允许出现英文段落。]"
+        messages.append({"role": m.role, "content": content})
 
     def generate():
         try:
             stream = client.chat.completions.create(
                 model=actual_model,
                 messages=messages,
-                max_tokens=300,
+                max_tokens=500,
                 stream=True
             )
             full_response = ""

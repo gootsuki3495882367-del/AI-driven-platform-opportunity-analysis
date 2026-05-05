@@ -18,6 +18,23 @@ const Notifications = ({ lang }) => {
     }
   }[lang];
 
+  const formatContent = (content) => {
+    if (lang === 'en') return content;
+    
+    // Translation patterns for system logs
+    let formatted = content;
+    formatted = formatted.replace(/Execution for (.*) on (.*)/, '对 $2 执行操作: $1');
+    formatted = formatted.replace(/Auto-pilot executed matching competitor price: (.*)/, '自动驾驶已执行，匹配竞品价格: $1');
+    formatted = formatted.replace(/Audit log for (.*)/, '$1 的审计日志');
+    
+    // Fallback for technical strings
+    if (formatted === content) {
+      if (content.includes("Execution for")) return content.replace("Execution for", "执行操作");
+    }
+    
+    return formatted;
+  };
+
   useEffect(() => {
     const fetchLogs = async () => {
       try {
@@ -57,7 +74,7 @@ const Notifications = ({ lang }) => {
                     {log.attribution.status === 'Success' ? <ShieldCheck size={14} /> : <Zap size={14} />}
                   </div>
                   <div className="notif-content">
-                    <p className="notif-text">{log.content.substring(0, 40)}...</p>
+                    <p className="notif-text">{formatContent(log.content).substring(0, 50)}...</p>
                     <span className="notif-time">{new Date(log.timestamp).toLocaleTimeString()}</span>
                   </div>
                 </div>
