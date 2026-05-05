@@ -162,8 +162,53 @@ async def stream_incidents(request: Request):
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
+@app.get("/stream_stats")
+async def stream_stats(request: Request):
+    """SSE endpoint to stream real-time store state to the frontend."""
+    async def event_generator():
+        import random
+        from db_manager import get_store_state
+        while True:
+            if await request.is_disconnected():
+                break
+
+            state = get_store_state("SKU_001")
+
+            if not state:
+                current_stats = {
+                    "sales": 42800,
+                    "marketShare": 18.5,
+                    "competitorGap": -1.2,
+                    "sentiment": 92,
+                    "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
+                }
+            else:
+                jitter = random.uniform(-0.1, 0.1)
+
+                # Mock revenue calculation based on state
+                price = state.get("price", 19.99)
+                inventory = state.get("inventory", 100)
+                sales = price * inventory * 100
+
+                current_stats = {
+                    "sales": sales,
+                    "marketShare": round(state.get("market_share", 18.5) + jitter, 2),
+                    "competitorGap": -1.2,
+                    "sentiment": 92,
+                    "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
+                    "price": price,
+                    "inventory": inventory
+                }
+
+            yield f"data: {json.dumps(current_stats)}\n\n"
+            await asyncio.sleep(1)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
 @app.post("/simulate_what_if")
 async def simulate_what_if(req: WhatIfRequest):
+    from db_manager import get_store_state, get_policies
+    state = get_store_state("SKU_001")
     policies = get_policies()
     warnings = []
     
@@ -173,13 +218,11 @@ async def simulate_what_if(req: WhatIfRequest):
         if "maintain price within +/- 5%" in rule:
             if abs(req.price_change) > 5.0:
                 warnings.append(f"Violation: {p['rule']}")
-        if "inventory < 50" in rule:
-            # Hypothetical check if current inventory is low
-            pass
-
-    # Mock Simulation Logic
-    base_market_share = 18.5
-    base_revenue = 42800
+    
+    base_market_share = state.get("market_share", 18.5) if state else 18.5
+    price = state.get("price", 19.99) if state else 19.99
+    inventory = state.get("inventory", 100) if state else 100
+    base_revenue = price * inventory * 100
 
     # Elasticity models:
     # Price down -> Share up, Revenue may vary
@@ -197,36 +240,6 @@ async def simulate_what_if(req: WhatIfRequest):
         "warnings": warnings
     }
 
-@app.get("/stream_stats")
-async def stream_stats(request: Request):
-    """SSE endpoint to stream stats to the frontend."""
-    from db_manager import get_store_state
-    async def event_generator():
-        base_sales = 42800
-        while True:
-            if await request.is_disconnected():
-                break
-
-            state = get_store_state("SKU_001")
-
-            import random
-            jitter = random.randint(-50, 100)
-            current_sales = base_sales + jitter
-            base_sales = current_sales
-
-            stats_data = {
-                "sales": current_sales,
-                "marketShare": state.get("market_share", 18.5) if state else 18.5,
-                "competitorGap": -1.2,
-                "sentiment": 92,
-                "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
-                "price": state.get("price") if state else None,
-                "inventory": state.get("inventory") if state else None
-            }
-            yield f"data: {json.dumps(stats_data)}\n\n"
-            await asyncio.sleep(1)
-
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 @app.get("/history")
 async def history():
@@ -378,10 +391,12 @@ async def strategy_review():
 
     # Mock attribution analysis
     for action in executed_actions:
+        is_success = "SUCCESS" in str(action["action_taken"])
         action["attribution"] = {
-            "status": "Success" if "SUCCESS" in str(action["action_taken"]) else "Pending",
-            "market_share_impact": "+0.2%" if "SUCCESS" in str(action["action_taken"]) else "0.0%",
-            "revenue_impact": "+$1.2k" if "SUCCESS" in str(action["action_taken"]) else "$0"
+            "status": "Success" if is_success else "Pending",
+            "market_share_impact": "+0.2%" if is_success else "0.0%",
+            "revenue_impact": "+$1.2k" if is_success else "$0",
+            "rag_update": "RAG constraint reinforced due to positive impact" if is_success else "Attribution analysis required"
         }
 
     return executed_actions

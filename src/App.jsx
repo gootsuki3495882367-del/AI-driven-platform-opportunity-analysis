@@ -67,7 +67,7 @@ function App() {
         const data = JSON.parse(e.data);
         triggerAnomaly(data);
       } catch (err) {
-        console.error("SSE parse error", err);
+        console.error("SSE incidents parse error", err);
       }
     };
 
