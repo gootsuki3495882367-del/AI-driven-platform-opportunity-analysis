@@ -6,6 +6,12 @@ import SegmentationModel from './components/SegmentationModel';
 import OpportunityMatrix from './components/OpportunityMatrix';
 import WhatIfSimulator from './components/WhatIfSimulator';
 import StrategyReview from './components/StrategyReview';
+import CompetitorAnalysis from './components/CompetitorAnalysis';
+import PlatformFeed from './components/PlatformFeed';
+import CommandHub from './components/CommandHub';
+import KnowledgeBase from './components/KnowledgeBase';
+import Settings from './components/Settings';
+import Notifications from './components/Notifications';
 import './App.css';
 
 function App() {
@@ -15,6 +21,7 @@ function App() {
   const [autoPilot, setAutoPilot] = useState(false);
   const [trustThreshold, setTrustThreshold] = useState(5.0);
   const [showReview, setShowReview] = useState(false);
+  const [currentView, setCurrentView] = useState('intelligence');
   const [stats, setStats] = useState({
     sales: 42800,
     marketShare: 18.5,
@@ -110,6 +117,8 @@ function App() {
         trustThreshold={trustThreshold}
         setTrustThreshold={setTrustThreshold}
         onOpenReview={() => setShowReview(true)}
+        currentView={currentView}
+        onViewChange={setCurrentView}
       />
       <main className="main-content">
         <header className="app-header">
@@ -122,6 +131,7 @@ function App() {
           </div>
           <div className="user-profile">
             <div className="header-actions">
+              <Notifications lang={lang} />
               <div className="lang-selector">
                 <button className={`lang-btn ${lang === 'en' ? 'active' : ''}`} onClick={() => setLang('en')}>EN</button>
                 <div className="divider"></div>
@@ -136,30 +146,66 @@ function App() {
           </div>
         </header>
         
-        <div className="binary-layout">
-          <div className="station-column">
-            <DetectionStation 
-              stats={stats} 
-              alerts={alerts} 
-              onTriggerAnomaly={triggerAnomaly} 
-              lang={lang}
-              onExecuteSuccess={fetchStats}
-            />
-            <OpportunityMatrix activeAlert={activeAlert} lang={lang} />
-            <WhatIfSimulator lang={lang} onExecuteSuccess={fetchStats} />
+        {currentView === 'intelligence' && (
+          <div className="binary-layout">
+            <div className="station-column">
+              <DetectionStation 
+                stats={stats} 
+                alerts={alerts} 
+                onTriggerAnomaly={triggerAnomaly} 
+                lang={lang}
+                onExecuteSuccess={fetchStats}
+              />
+              <OpportunityMatrix activeAlert={activeAlert} lang={lang} />
+              <WhatIfSimulator lang={lang} onExecuteSuccess={fetchStats} />
+            </div>
+            <div className="station-column">
+              <IntelligenceAgent
+                activeAlert={activeAlert}
+                setActiveAlert={setActiveAlert}
+                lang={lang}
+                autoPilot={autoPilot}
+                trustThreshold={trustThreshold}
+                onExecuteSuccess={fetchStats}
+              />
+              <SegmentationModel lang={lang} />
+            </div>
           </div>
-          <div className="station-column">
-            <IntelligenceAgent
-              activeAlert={activeAlert}
-              setActiveAlert={setActiveAlert}
-              lang={lang}
-              autoPilot={autoPilot}
-              trustThreshold={trustThreshold}
-              onExecuteSuccess={fetchStats}
-            />
+        )}
+
+        {currentView === 'competitors' && (
+          <CompetitorAnalysis lang={lang} stats={stats} />
+        )}
+
+        {currentView === 'commandhub' && (
+          <div className="view-page-container" style={{ width: '100%' }}>
+            <CommandHub />
+          </div>
+        )}
+
+        {currentView === 'segmentation' && (
+          <div className="view-page-container">
             <SegmentationModel lang={lang} />
           </div>
-        </div>
+        )}
+
+        {currentView === 'feed' && (
+          <div className="view-page-container">
+            <PlatformFeed lang={lang} alerts={alerts} onRefresh={fetchHistory} />
+          </div>
+        )}
+
+        {currentView === 'knowledge' && (
+          <div className="view-page-container">
+            <KnowledgeBase lang={lang} />
+          </div>
+        )}
+
+        {currentView === 'settings' && (
+          <div className="view-page-container">
+            <Settings lang={lang} />
+          </div>
+        )}
       </main>
       {showReview && <StrategyReview lang={lang} onClose={() => setShowReview(false)} />}
     </div>

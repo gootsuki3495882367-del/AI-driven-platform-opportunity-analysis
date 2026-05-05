@@ -59,6 +59,17 @@ class ExecuteRequest(BaseModel):
     action_id: Optional[str] = None
     details: Optional[dict] = None
 
+class PolicyRequest(BaseModel):
+    id: Optional[int] = None
+    dimension: str
+    rule: str
+
+class SettingsRequest(BaseModel):
+    deepseek_key: str
+    qwen_key: str
+    openai_key: str
+    trust_threshold: float
+
 import requests
 
 # --- LOCAL MODEL DETECTION ---
@@ -111,7 +122,10 @@ def get_client(model_id: str):
 # --- ENDPOINTS ---
 
 from rag_engine import MarketMatrixRAG
-from db_manager import log_chat, log_incident, get_recent_incidents, get_audit_logs
+from db_manager import (
+    log_chat, log_incident, get_recent_incidents, get_audit_logs,
+    get_policies, add_policy, update_policy, delete_policy
+)
 from executor import ActionExecutor
 
 rag_engine = MarketMatrixRAG()
@@ -150,14 +164,25 @@ async def stream_incidents(request: Request):
 
 @app.post("/simulate_what_if")
 async def simulate_what_if(req: WhatIfRequest):
+    policies = get_policies()
+    warnings = []
+    
+    # Check for policy violations in simulation
+    for p in policies:
+        rule = p["rule"].lower()
+        if "maintain price within +/- 5%" in rule:
+            if abs(req.price_change) > 5.0:
+                warnings.append(f"Violation: {p['rule']}")
+        if "inventory < 50" in rule:
+            # Hypothetical check if current inventory is low
+            pass
+
     # Mock Simulation Logic
     base_market_share = 18.5
     base_revenue = 42800
 
     # Elasticity models:
     # Price down -> Share up, Revenue may vary
-    # Inventory up -> Minor Share up, Revenue stable
-
     share_impact = (-req.price_change * 0.15) + (req.inventory_change * 0.05)
     rev_impact = (req.price_change * 0.5) + (req.inventory_change * 0.2)
 
@@ -168,7 +193,8 @@ async def simulate_what_if(req: WhatIfRequest):
         "predicted_share": round(new_market_share, 1),
         "predicted_revenue": round(new_revenue, 0),
         "share_change": round(share_impact, 1),
-        "revenue_change": round(rev_impact, 1)
+        "revenue_change": round(rev_impact, 1),
+        "warnings": warnings
     }
 
 @app.get("/history")
@@ -201,6 +227,43 @@ async def get_stats():
 async def execute_alias(req: ExecuteRequest):
     """Alias for execute_action used by some frontend scripts."""
     return await execute_action(req)
+
+# --- NEW POLICY ENDPOINTS ---
+@app.get("/policies")
+async def get_all_policies():
+    return get_policies()
+
+@app.post("/policies")
+async def create_policy(req: PolicyRequest):
+    success = add_policy(req.dimension, req.rule)
+    if not success:
+        raise HTTPException(status_code=400, detail="Policy dimension must be unique")
+    return {"status": "ok"}
+
+@app.put("/policies/{policy_id}")
+async def edit_policy(policy_id: int, req: PolicyRequest):
+    update_policy(policy_id, req.dimension, req.rule)
+    return {"status": "ok"}
+
+@app.delete("/policies/{policy_id}")
+async def remove_policy(policy_id: int):
+    delete_policy(policy_id)
+    return {"status": "ok"}
+
+# --- SETTINGS ENDPOINTS ---
+@app.get("/settings")
+async def get_settings():
+    return {
+        "deepseek_key": os.getenv("DEEPSEEK_API_KEY", "")[:8] + "...",
+        "qwen_key": os.getenv("DASHSCOPE_API_KEY", "")[:8] + "...",
+        "openai_key": os.getenv("OPENAI_API_KEY", "")[:8] + "...",
+        "trust_threshold": 5.0
+    }
+
+@app.post("/settings")
+async def update_settings(req: SettingsRequest):
+    # In a real app, we'd update .env or a DB. For now, mock success.
+    return {"status": "ok", "message": "Settings updated (Mock)"}
 
 @app.post("/analyze_incident")
 async def analyze_incident(req: AnalysisRequest):

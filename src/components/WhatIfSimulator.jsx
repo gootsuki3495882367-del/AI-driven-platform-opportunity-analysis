@@ -68,20 +68,32 @@ const WhatIfSimulator = ({ lang }) => {
         </button>
 
         {prediction && (
-          <div className="prediction-results">
-            <div className="pred-card">
-              <span className="pred-label">{t.predictedShare}</span>
-              <span className="pred-val">{prediction.predicted_share}%</span>
-              <span className={`pred-impact ${prediction.share_change >= 0 ? 'positive' : 'negative'}`}>
-                {prediction.share_change >= 0 ? '+' : ''}{prediction.share_change}%
-              </span>
-            </div>
-            <div className="pred-card">
-              <span className="pred-label">{t.predictedRevenue}</span>
-              <span className="pred-val">¥{(prediction.predicted_revenue/1000).toFixed(1)}k</span>
-              <span className={`pred-impact ${prediction.revenue_change >= 0 ? 'positive' : 'negative'}`}>
-                {prediction.revenue_change >= 0 ? '+' : ''}{prediction.revenue_change}%
-              </span>
+          <div className="prediction-results-container">
+            {prediction.warnings && prediction.warnings.length > 0 && (
+              <div className="simulation-warnings">
+                {prediction.warnings.map((w, idx) => (
+                  <div key={idx} className="warning-pill">
+                    <span className="warning-icon">⚠️</span>
+                    <span>{w}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="prediction-results">
+              <div className="pred-card">
+                <span className="pred-label">{t.predictedShare}</span>
+                <span className="pred-val">{prediction.predicted_share}%</span>
+                <span className={`pred-impact ${prediction.share_change >= 0 ? 'positive' : 'negative'}`}>
+                  {prediction.share_change >= 0 ? '+' : ''}{prediction.share_change}%
+                </span>
+              </div>
+              <div className="pred-card">
+                <span className="pred-label">{t.predictedRevenue}</span>
+                <span className="pred-val">¥{(prediction.predicted_revenue/1000).toFixed(1)}k</span>
+                <span className={`pred-impact ${prediction.revenue_change >= 0 ? 'positive' : 'negative'}`}>
+                  {prediction.revenue_change >= 0 ? '+' : ''}{prediction.revenue_change}%
+                </span>
+              </div>
             </div>
           </div>
         )}
@@ -133,10 +145,32 @@ const WhatIfSimulator = ({ lang }) => {
         }
         .simulate-btn:disabled { opacity: 0.7; cursor: not-allowed; }
 
+        .prediction-results-container {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          margin-top: 10px;
+        }
+        .simulation-warnings {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .warning-pill {
+          background: #fffbeb;
+          border: 1px solid #fcd34d;
+          color: #92400e;
+          padding: 8px 12px;
+          border-radius: 8px;
+          font-size: 0.65rem;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-weight: 600;
+        }
         .prediction-results {
           display: flex;
           gap: 12px;
-          margin-top: 10px;
         }
         .pred-card {
           flex: 1;

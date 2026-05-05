@@ -171,10 +171,36 @@ def get_policies():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    cursor.execute('SELECT dimension, rule FROM policies')
+    cursor.execute('SELECT id, dimension, rule, updated_at FROM policies')
     rows = cursor.fetchall()
     conn.close()
-    return {row["dimension"]: row["rule"] for row in rows}
+    return [dict(row) for row in rows]
+
+def add_policy(dimension, rule):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    try:
+        cursor.execute('INSERT INTO policies (dimension, rule) VALUES (?, ?)', (dimension, rule))
+        conn.commit()
+    except sqlite3.IntegrityError:
+        return False
+    finally:
+        conn.close()
+    return True
+
+def update_policy(policy_id, dimension, rule):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute('UPDATE policies SET dimension = ?, rule = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', (dimension, rule, policy_id))
+    conn.commit()
+    conn.close()
+
+def delete_policy(policy_id):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute('DELETE FROM policies WHERE id = ?', (policy_id,))
+    conn.commit()
+    conn.close()
 
 def get_store_state(sku_id="SKU_001"):
     conn = sqlite3.connect(DB_PATH)

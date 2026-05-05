@@ -1,15 +1,16 @@
 import React from 'react';
-import { LayoutDashboard, PieChart, Database, Settings, BrainCircuit, CloudSun, Target } from 'lucide-react';
+import { LayoutDashboard, PieChart, Database, Settings, BrainCircuit, CloudSun, Target, Shield } from 'lucide-react';
 
 import { FileText } from 'lucide-react';
 
-const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrustThreshold, onOpenReview }) => {
+const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrustThreshold, onOpenReview, currentView, onViewChange }) => {
   const t = {
     en: {
       analytics: "MARKET ANALYTICS",
       intel: "Intelligence",
       competitor: "Competitors",
       segment: "Segmentation",
+      commandhub: "Command Hub",
       matrix: "OPPORTUNITY MATRIX",
       sim: "Simulation Active",
       growth: "Growth Target",
@@ -18,13 +19,16 @@ const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrus
       feed: "Platform Feed",
       autopilot: "Auto-Pilot",
       threshold: "Trust Threshold (%)",
-      review: "Strategy Review"
+      review: "Strategy Review",
+      knowledge: "Knowledge Base",
+      settings: "System Settings"
     },
     zh: {
       analytics: "市场分析",
       intel: "情报概览",
       competitor: "对手监控",
       segment: "人群细分",
+      commandhub: "AI 决策中枢",
       matrix: "机会矩阵",
       sim: "仿真运行中",
       growth: "增长目标",
@@ -33,22 +37,45 @@ const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrus
       feed: "平台馈送",
       autopilot: "自动驾驶模式",
       threshold: "信任阈值 (%)",
-      review: "策略复盘"
+      review: "策略复盘",
+      knowledge: "战略知识库",
+      settings: "系统配置"
     }
   }[lang];
 
   return (
     <aside className="sidebar-container glass-panel">
       <div className="sidebar-logo">
-        <img src="https://www.cpgroup.cn/images/logo.png" alt="CP Group" style={{ width: '40px' }} />
+        <img src="/cp-logo.png" alt="CP Fresh Market" style={{ width: '140px', height: 'auto' }} />
       </div>
       
       <nav className="sidebar-nav">
         <div className="nav-section">
           <label>{t.analytics}</label>
-          <button className="nav-item active"><LayoutDashboard size={18} /> <span>{t.intel}</span></button>
-          <button className="nav-item"><Target size={18} /> <span>{t.competitor}</span></button>
-          <button className="nav-item"><PieChart size={18} /> <span>{t.segment}</span></button>
+          <button 
+            className={`nav-item ${currentView === 'intelligence' ? 'active' : ''}`}
+            onClick={() => onViewChange('intelligence')}
+          >
+            <LayoutDashboard size={18} /> <span>{t.intel}</span>
+          </button>
+          <button 
+            className={`nav-item ${currentView === 'competitors' ? 'active' : ''}`}
+            onClick={() => onViewChange('competitors')}
+          >
+            <Target size={18} /> <span>{t.competitor}</span>
+          </button>
+          <button 
+            className={`nav-item ${currentView === 'segmentation' ? 'active' : ''}`}
+            onClick={() => onViewChange('segmentation')}
+          >
+            <PieChart size={18} /> <span>{t.segment}</span>
+          </button>
+          <button 
+            className={`nav-item ${currentView === 'commandhub' ? 'active' : ''}`}
+            onClick={() => onViewChange('commandhub')}
+          >
+            <BrainCircuit size={18} /> <span>{t.commandhub}</span>
+          </button>
         </div>
 
         <div className="nav-section">
@@ -71,8 +98,29 @@ const Sidebar = ({ stats, lang, autoPilot, setAutoPilot, trustThreshold, setTrus
 
         <div className="nav-section">
           <label>{t.data}</label>
-          <button className="nav-item"><Database size={18} /> <span>{t.feed}</span></button>
+          <button 
+            className={`nav-item ${currentView === 'feed' ? 'active' : ''}`}
+            onClick={() => onViewChange('feed')}
+          >
+            <Database size={18} /> <span>{t.feed}</span>
+          </button>
+          <button 
+            className={`nav-item ${currentView === 'knowledge' ? 'active' : ''}`}
+            onClick={() => onViewChange('knowledge')}
+          >
+            <Shield size={18} /> <span>{t.knowledge}</span>
+          </button>
           <button className="nav-item" onClick={onOpenReview}><FileText size={18} /> <span>{t.review}</span></button>
+        </div>
+
+        <div className="nav-section">
+          <label>SYSTEM</label>
+          <button 
+            className={`nav-item ${currentView === 'settings' ? 'active' : ''}`}
+            onClick={() => onViewChange('settings')}
+          >
+            <Settings size={18} /> <span>{t.settings}</span>
+          </button>
         </div>
 
         <div className="nav-section autopilot-section">

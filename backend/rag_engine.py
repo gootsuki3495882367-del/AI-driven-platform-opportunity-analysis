@@ -20,22 +20,25 @@ class MarketMatrixRAG:
         """
         Retrieves strategic context based on incident type and platform.
         """
-        policies = get_policies()
+        policies_list = get_policies()
         context = []
         
-        # We try to apply database policies first
-        if "Dimension_Price" in policies and "Pricing" in incident_type:
-            context.append(policies["Dimension_Price"])
-        if "Dimension_Inventory" in policies and "Inventory" in incident_type:
-            context.append(policies["Dimension_Inventory"])
-        if "Dimension_Competitor" in policies:
-            context.append(policies["Dimension_Competitor"])
-        if "Dimension_Trend" in policies:
-            context.append(policies["Dimension_Trend"])
+        # Convert list to dict for compatibility if needed, or iterate
+        for p in policies_list:
+            dim = p["dimension"]
+            rule = p["rule"]
+            if "Dimension_Price" in dim and "Pricing" in incident_type:
+                context.append(rule)
+            elif "Dimension_Inventory" in dim and "Inventory" in incident_type:
+                context.append(rule)
+            elif "Dimension_Competitor" in dim:
+                context.append(rule)
+            elif "Dimension_Trend" in dim:
+                context.append(rule)
             
         # Add all policies as general context for the LLM
         if not context:
-            context = list(policies.values())
+            context = [p["rule"] for p in policies_list]
             
         return "\n".join([f"- {c}" for c in context])
 
