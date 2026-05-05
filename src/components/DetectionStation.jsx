@@ -6,12 +6,21 @@ import IntelligenceRadar from './IntelligenceRadar';
 const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang, onExecuteSuccess }) => {
   const [viewMode, setViewMode] = useState('feed'); // 'feed' or 'radar'
 
-  const data = useMemo(() => {
+  const [data, setData] = useState(() => {
     return Array.from({ length: 15 }).map((_, i) => ({
       name: `T-${15-i}`,
       value: 12000 + Math.random() * 5000,
     }));
-  }, []);
+  });
+
+  React.useEffect(() => {
+    setData(prev => {
+      const now = new Date();
+      const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+      const newChartData = [...prev.slice(1), { name: timeStr, value: stats.sales }];
+      return newChartData;
+    });
+  }, [stats.sales]);
 
   const t = {
     en: {

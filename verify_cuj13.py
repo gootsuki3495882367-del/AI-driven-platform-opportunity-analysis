@@ -8,7 +8,7 @@ async def run():
         page = await context.new_page()
 
         print("Navigating to app...")
-        await page.goto("http://localhost:5173", wait_until="networkidle")
+        await page.goto("http://localhost:5173", wait_until="load")
         await asyncio.sleep(5) # Wait for initial data load
 
         await page.screenshot(path="verification13_start.png")

@@ -116,7 +116,7 @@
   grid-template-columns: 1.25fr 0.75fr;
   padding: 24px;
   gap: 24px;
-  overflow: hidden;
+  overflow-y: auto;
   min-height: 0;
 }
 
@@ -124,7 +124,7 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  overflow-y: auto;
+  overflow: visible;
   padding-right: 8px;
 }
 

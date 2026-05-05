@@ -11,7 +11,7 @@ async def run():
         page.on("pageerror", lambda err: print(f"Browser Error: {err.message}"))
 
         print("Navigating to app...")
-        await page.goto("http://localhost:5173", wait_until="networkidle")
+        await page.goto("http://localhost:5173", wait_until="load")
         await asyncio.sleep(5) # Wait for initial data load
 
         await browser.close()
