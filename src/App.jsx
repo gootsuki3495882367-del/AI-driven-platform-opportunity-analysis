@@ -57,9 +57,6 @@ function App() {
   useEffect(() => {
     fetchStats();
     fetchHistory();
-    const interval = setInterval(() => {
-      fetchHistory();
-    }, 5000); // Poll history every 5 seconds
 
     const sseIncidents = new EventSource('http://localhost:8000/stream_incidents');
     sseIncidents.onmessage = (e) => {
@@ -84,12 +81,17 @@ function App() {
     return () => {
       sseIncidents.close();
       sseStats.close();
-      clearInterval(interval);
     };
   }, []);
 
   const triggerAnomaly = (alert) => {
-    setAlerts(prev => [alert, ...prev].slice(0, 5));
+    setAlerts(prev => {
+      // Avoid adding duplicate incidents by comparing IDs
+      if (prev.some(a => a.id === alert.id)) {
+        return prev;
+      }
+      return [alert, ...prev].slice(0, 50); // Keep up to 50 historical alerts
+    });
     setActiveAlert(alert);
   };
 
