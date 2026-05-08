@@ -4,12 +4,14 @@ import { Sliders, TrendingUp, Activity } from 'lucide-react';
 const WhatIfSimulator = ({ lang }) => {
   const [priceChange, setPriceChange] = useState(0);
   const [inventoryChange, setInventoryChange] = useState(0);
+  const [region, setRegion] = useState("Global");
   const [prediction, setPrediction] = useState(null);
   const [isSimulating, setIsSimulating] = useState(false);
 
   const t = {
     en: {
       title: "WHAT-IF SIMULATOR",
+      region: "Target Region",
       price: "Price Adj (%)",
       inventory: "Inventory Adj (%)",
       simulate: "Run Simulation",
@@ -19,6 +21,7 @@ const WhatIfSimulator = ({ lang }) => {
     },
     zh: {
       title: "策略仿真器",
+      region: "目标区域",
       price: "价格调整 (%)",
       inventory: "库存调整 (%)",
       simulate: "运行仿真",
@@ -34,7 +37,7 @@ const WhatIfSimulator = ({ lang }) => {
       const response = await fetch('http://localhost:8000/simulate_what_if', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ price_change: priceChange, inventory_change: inventoryChange })
+        body: JSON.stringify({ price_change: priceChange, inventory_change: inventoryChange, region: region })
       });
       const data = await response.json();
       setPrediction(data);
@@ -54,6 +57,15 @@ const WhatIfSimulator = ({ lang }) => {
       </div>
 
       <div className="simulator-body">
+        <div className="slider-group">
+          <label>{t.region}:</label>
+          <select className="region-select" value={region} onChange={(e) => setRegion(e.target.value)}>
+            <option value="Global">{lang === 'en' ? 'Global / All Regions' : '全球 / 所有区域'}</option>
+            <option value="East">{lang === 'en' ? 'East Region' : '华东区'}</option>
+            <option value="South">{lang === 'en' ? 'South Region' : '华南区'}</option>
+            <option value="North">{lang === 'en' ? 'North Region' : '华北区'}</option>
+          </select>
+        </div>
         <div className="slider-group">
           <label>{t.price}: <span className="val">{priceChange > 0 ? '+' : ''}{priceChange}%</span></label>
           <input type="range" min="-20" max="20" value={priceChange} onChange={(e) => setPriceChange(Number(e.target.value))} />
@@ -127,6 +139,17 @@ const WhatIfSimulator = ({ lang }) => {
         input[type=range] {
           width: 100%;
           accent-color: var(--accent-primary);
+        }
+
+        .region-select {
+          background: #f8fafc;
+          border: 1px solid #cbd5e1;
+          border-radius: 8px;
+          padding: 6px 10px;
+          font-size: 0.8rem;
+          color: var(--text-primary);
+          outline: none;
+          margin-top: 4px;
         }
 
         .simulate-btn {

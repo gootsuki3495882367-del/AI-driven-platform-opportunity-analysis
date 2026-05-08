@@ -44,6 +44,7 @@ class ChatRequest(BaseModel):
 class WhatIfRequest(BaseModel):
     price_change: float
     inventory_change: float
+    region: str = "Global"
     sku_id: str = "SKU_001"
 
 class ExecuteRequest(BaseModel):
@@ -119,6 +120,7 @@ def get_client(model_id: str):
 
 
 # --- IMPORTS ---
+from market_simulator import predict_impact
 from rag_engine import MarketMatrixRAG
 from db_manager import (
     log_chat, log_incident, get_recent_incidents, get_audit_logs,
@@ -202,6 +204,36 @@ async def stream_stats(request: Request, sku_id: str = "SKU_001"):
             await asyncio.sleep(1)
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
+@app.get("/stream_history")
+async def stream_history(request: Request, sku_id: Optional[str] = None):
+    """SSE endpoint to stream history to the frontend."""
+    async def event_generator():
+        last_history = []
+        while True:
+            if await request.is_disconnected():
+                break
+            current_history = get_recent_incidents(sku_id=sku_id)
+            if current_history != last_history:
+                yield f"data: {json.dumps(current_history)}\n\n"
+                last_history = current_history
+            await asyncio.sleep(2)
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+@app.get("/stream_strategy_review")
+async def stream_strategy_review(request: Request):
+    """SSE endpoint to stream strategy reviews to the frontend."""
+    async def event_generator():
+        last_logs = []
+        while True:
+            if await request.is_disconnected():
+                break
+            current_logs = await strategy_review()
+            if current_logs != last_logs:
+                yield f"data: {json.dumps(current_logs)}\n\n"
+                last_logs = current_logs
+            await asyncio.sleep(2)
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
 
 # ==========================================================================
 # MULTI-SKU ENDPOINTS
@@ -258,24 +290,15 @@ async def simulate_what_if(req: WhatIfRequest):
             if cur_inv < 50:
                 warnings.append(f"⚠ Low inventory ({cur_inv}u). {p['rule']}")
 
-    base_market_share = state.get("market_share", 18.5) if state else 18.5
-    price = state.get("price", 19.99) if state else 19.99
-    inventory = state.get("inventory", 100) if state else 100
-    base_revenue = price * inventory * 100
-
-    # Elasticity models
-    share_impact = (-req.price_change * 0.15) + (req.inventory_change * 0.05)
-    rev_impact = (req.price_change * 0.5) + (req.inventory_change * 0.2)
-    new_market_share = base_market_share + share_impact
-    new_revenue = base_revenue * (1 + rev_impact / 100)
+    impact = predict_impact(state, req)
 
     return {
         "sku_id": req.sku_id,
         "sku_name": state.get("name", req.sku_id) if state else req.sku_id,
-        "predicted_share": round(new_market_share, 1),
-        "predicted_revenue": round(new_revenue, 0),
-        "share_change": round(share_impact, 1),
-        "revenue_change": round(rev_impact, 1),
+        "predicted_share": impact["predicted_share"],
+        "predicted_revenue": impact["predicted_revenue"],
+        "share_change": impact["share_change"],
+        "revenue_change": impact["revenue_change"],
         "warnings": warnings
     }
 
@@ -378,19 +401,24 @@ async def remove_policy(policy_id: int):
 # SETTINGS ENDPOINTS
 # ==========================================================================
 
+GLOBAL_SETTINGS = {
+    "trust_threshold": 5.0
+}
+
 @app.get("/settings")
 async def get_settings():
     return {
         "deepseek_key": os.getenv("DEEPSEEK_API_KEY", "")[:8] + "...",
         "qwen_key": os.getenv("DASHSCOPE_API_KEY", "")[:8] + "...",
         "openai_key": os.getenv("OPENAI_API_KEY", "")[:8] + "...",
-        "trust_threshold": 5.0
+        "trust_threshold": GLOBAL_SETTINGS["trust_threshold"]
     }
 
 
 @app.post("/settings")
 async def update_settings(req: SettingsRequest):
-    return {"status": "ok", "message": "Settings updated (Mock)"}
+    GLOBAL_SETTINGS["trust_threshold"] = req.trust_threshold
+    return {"status": "ok", "message": "Settings updated"}
 
 
 # ==========================================================================
@@ -462,8 +490,8 @@ Output JSON format:
             comp_price = raw.get("comp_price")
             if cp_price and comp_price:
                 diff_pct = abs(cp_price - comp_price) / cp_price * 100
-                if diff_pct <= req.trust_threshold:
-                    strategy_details = {"sku": req.incident.get("platform"), "new_price": comp_price, "reason": "Auto-Pilot Match"}
+                if diff_pct <= GLOBAL_SETTINGS["trust_threshold"]:
+                    strategy_details = {"sku": req.incident.get("platform"), "new_price": comp_price, "reason": "Auto-Pilot Execution"}
                     exec_res = executor.execute_strategy(f"AUTO_{req.incident.get('id')}", strategy_details, sku_id=req.sku_id)
                     
                     log_msg = f"Auto-pilot executed matching competitor price: {comp_price}"
@@ -496,15 +524,53 @@ async def strategy_review():
     logs = get_audit_logs(limit=50)
     executed_actions = [log for log in logs if log.get("action_taken")]
 
+    import sqlite3
+    from db_manager import DB_PATH
+
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
     for action in executed_actions:
         is_success = "SUCCESS" in str(action["action_taken"])
-        action["attribution"] = {
-            "status": "Success" if is_success else "Pending",
-            "market_share_impact": "+0.2%" if is_success else "0.0%",
-            "revenue_impact": "+$1.2k" if is_success else "$0",
-            "rag_update": "RAG constraint reinforced due to positive impact" if is_success else "Attribution analysis required"
-        }
+        sku_id = action.get("sku_id")
 
+        if is_success:
+            share_impact = 0.0
+            rev_impact = 0.0
+
+            if sku_id:
+                # Retrieve KPI snapshots to calculate actual impact
+                cursor.execute('SELECT * FROM kpi_snapshots WHERE sku_id = ? AND recorded_at >= ? ORDER BY recorded_at ASC LIMIT 2', (sku_id, action["timestamp"]))
+                snaps = cursor.fetchall()
+                if len(snaps) >= 2:
+                    snap_before = snaps[0]
+                    snap_after = snaps[1]
+                    share_impact = round(snap_after["market_share"] - snap_before["market_share"], 1)
+                    rev_impact = round((snap_after["revenue"] - snap_before["revenue"]) / 1000.0, 1)
+
+            if share_impact > 0:
+                rag_update = "RAG constraint reinforced due to positive impact"
+            elif share_impact < 0:
+                rag_update = "Attribution analysis required: external market factors"
+            else:
+                rag_update = "Attribution analysis required: neutral impact"
+
+            action["attribution"] = {
+                "status": "Success",
+                "market_share_impact": f"{'+' if share_impact > 0 else ''}{share_impact}%",
+                "revenue_impact": f"{'+' if rev_impact > 0 else ''}${rev_impact}k",
+                "rag_update": rag_update
+            }
+        else:
+            action["attribution"] = {
+                "status": "Pending",
+                "market_share_impact": "0.0%",
+                "revenue_impact": "$0",
+                "rag_update": "Attribution analysis required"
+            }
+
+    conn.close()
     return executed_actions
 
 

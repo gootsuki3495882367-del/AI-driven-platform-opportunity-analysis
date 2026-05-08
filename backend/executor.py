@@ -1,6 +1,7 @@
 import json
 import time
 import hashlib
+import re
 from db_manager import log_executed_action, update_store_state, get_store_state, get_policies, record_kpi_snapshot
 
 
@@ -40,18 +41,28 @@ class ActionExecutor:
                 # Check price-change policies
                 for p in policies:
                     rule_lower = p["rule"].lower()
-                    if "maintain price within" in rule_lower and change_pct > 5.0:
-                        warnings.append({
-                            "type": "POLICY_VIOLATION",
-                            "policy": p["dimension"],
-                            "detail": f"Price change of {change_pct:.1f}% exceeds 5% limit. Rule: {p['rule']}"
-                        })
-                    if "minimum" in rule_lower and "margin" in rule_lower and new_price < current_price * 0.85:
-                        warnings.append({
-                            "type": "MARGIN_RISK",
-                            "policy": p["dimension"],
-                            "detail": f"New price ¥{new_price} may violate margin floor. Rule: {p['rule']}"
-                        })
+
+                    if "maintain price within" in rule_lower:
+                        # Extract percentage dynamically
+                        match = re.search(r'(\d+)%', rule_lower)
+                        limit = float(match.group(1)) if match else 5.0
+                        if change_pct > limit:
+                            warnings.append({
+                                "type": "POLICY_VIOLATION",
+                                "policy": p["dimension"],
+                                "detail": f"Price change of {change_pct:.1f}% exceeds {limit}% limit. Rule: {p['rule']}"
+                            })
+
+                    if "minimum" in rule_lower and "margin" in rule_lower:
+                        # Extract percentage dynamically
+                        match = re.search(r'(\d+)%', rule_lower)
+                        margin_limit = float(match.group(1)) / 100.0 if match else 0.15
+                        if new_price < current_price * (1.0 - margin_limit):
+                            warnings.append({
+                                "type": "MARGIN_RISK",
+                                "policy": p["dimension"],
+                                "detail": f"New price ¥{new_price} may violate margin floor. Rule: {p['rule']}"
+                            })
 
             # Check competitor price gap
             comp_price = state.get("competitor_price")
@@ -64,14 +75,19 @@ class ActionExecutor:
                     })
 
         # Check inventory constraints
-        if state and state.get("inventory", 100) < 50:
+        if state:
+            inventory = state.get("inventory", 100)
             for p in policies:
-                if "inventory" in p["rule"].lower() and "discount" in p["rule"].lower():
-                    warnings.append({
-                        "type": "LOW_INVENTORY",
-                        "policy": p["dimension"],
-                        "detail": f"Inventory at {state['inventory']} units. {p['rule']}"
-                    })
+                rule_lower = p["rule"].lower()
+                if "inventory" in rule_lower and "discount" in rule_lower:
+                    match = re.search(r'< (\d+)', rule_lower)
+                    inv_limit = int(match.group(1)) if match else 50
+                    if inventory < inv_limit:
+                        warnings.append({
+                            "type": "LOW_INVENTORY",
+                            "policy": p["dimension"],
+                            "detail": f"Inventory at {inventory} units is below {inv_limit} limit. Rule: {p['rule']}"
+                        })
 
         return warnings
 
@@ -130,6 +146,8 @@ class ActionExecutor:
 
         # Step 7: Log to executed_actions
         estimated_impact = "Recovery expected within 4 hours"
+        if strategy_details.get("reason") == "Auto-Pilot Execution":
+            estimated_impact = "Auto-Pilot Execution triggered based on trust threshold."
         log_executed_action(strategy_id, api_payload["action"], strategy_details, estimated_impact, sku_id=sku_id)
 
         return {
