@@ -20,6 +20,17 @@ function App() {
   const [activeAlert, setActiveAlert] = useState(null);
   const [autoPilot, setAutoPilot] = useState(false);
   const [trustThreshold, setTrustThreshold] = useState(5.0);
+
+  useEffect(() => {
+    fetch('http://localhost:8000/settings')
+      .then(res => res.json())
+      .then(data => {
+        if (data.trust_threshold !== undefined) {
+          setTrustThreshold(data.trust_threshold);
+        }
+      })
+      .catch(e => console.error("Failed to sync trust threshold", e));
+  }, []);
   const [showReview, setShowReview] = useState(false);
   const [currentView, setCurrentView] = useState('intelligence');
   const [stats, setStats] = useState({
@@ -57,9 +68,6 @@ function App() {
   useEffect(() => {
     fetchStats();
     fetchHistory();
-    const interval = setInterval(() => {
-      fetchHistory();
-    }, 5000); // Poll history every 5 seconds
 
     const sseIncidents = new EventSource('http://localhost:8000/stream_incidents');
     sseIncidents.onmessage = (e) => {
@@ -81,10 +89,20 @@ function App() {
       }
     };
 
+    const sseHistory = new EventSource('http://localhost:8000/stream_history');
+    sseHistory.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        setAlerts(data);
+      } catch (err) {
+        console.error("SSE history parse error", err);
+      }
+    };
+
     return () => {
       sseIncidents.close();
       sseStats.close();
-      clearInterval(interval);
+      sseHistory.close();
     };
   }, []);
 
