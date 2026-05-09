@@ -29,17 +29,20 @@ const StrategyReview = ({ lang, onClose }) => {
   }[lang || 'en'];
 
   useEffect(() => {
-    const fetchLogs = async () => {
+    const sse = new EventSource('http://localhost:8000/stream_strategy_review');
+    sse.onmessage = (e) => {
       try {
-        const response = await fetch('http://localhost:8000/strategy_review');
-        const data = await response.json();
+        const data = JSON.parse(e.data);
         setLogs(data);
-      } catch (e) {
-        console.error("Failed to fetch logs", e);
+        setLoading(false);
+      } catch (err) {
+        console.error("SSE review parse error", err);
       }
-      setLoading(false);
     };
-    fetchLogs();
+
+    return () => {
+      sse.close();
+    };
   }, []);
 
   return (

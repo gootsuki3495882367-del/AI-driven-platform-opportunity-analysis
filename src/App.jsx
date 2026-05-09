@@ -42,24 +42,8 @@ function App() {
     }
   };
 
-  const fetchHistory = async () => {
-    try {
-      const res = await fetch('http://localhost:8000/history');
-      if (res.ok) {
-        const data = await res.json();
-        setAlerts(data);
-      }
-    } catch (e) {
-      console.error("Failed to fetch history", e);
-    }
-  };
-
   useEffect(() => {
     fetchStats();
-    fetchHistory();
-    const interval = setInterval(() => {
-      fetchHistory();
-    }, 5000); // Poll history every 5 seconds
 
     const sseIncidents = new EventSource('http://localhost:8000/stream_incidents');
     sseIncidents.onmessage = (e) => {
@@ -68,6 +52,16 @@ function App() {
         triggerAnomaly(data);
       } catch (err) {
         console.error("SSE incidents parse error", err);
+      }
+    };
+
+    const sseHistory = new EventSource('http://localhost:8000/stream_history');
+    sseHistory.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        setAlerts(data);
+      } catch (err) {
+        console.error("SSE history parse error", err);
       }
     };
 
@@ -84,7 +78,7 @@ function App() {
     return () => {
       sseIncidents.close();
       sseStats.close();
-      clearInterval(interval);
+      sseHistory.close();
     };
   }, []);
 
@@ -202,7 +196,7 @@ function App() {
 
         {currentView === 'feed' && (
           <div className="view-page-container">
-            <PlatformFeed lang={lang} alerts={alerts} onRefresh={fetchHistory} />
+            <PlatformFeed lang={lang} alerts={alerts} />
           </div>
         )}
 

@@ -73,7 +73,7 @@ const PlatformFeed = ({ lang, alerts, onRefresh }) => {
           platforms: ["Freshippo", "Aldi", "Metro"]
         })
       });
-      if (onRefresh) onRefresh();
+      // onRefresh is removed because it's now streamed
     } catch (e) {
       console.error(e);
     } finally {
