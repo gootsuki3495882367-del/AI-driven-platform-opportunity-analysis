@@ -48,8 +48,18 @@ const Notifications = ({ lang }) => {
       }
     };
     fetchLogs();
-    const interval = setInterval(fetchLogs, 10000);
-    return () => clearInterval(interval);
+
+    const sseReview = new EventSource('http://localhost:8000/stream_strategy_review');
+    sseReview.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        setLogs(data.slice(0, 5));
+      } catch (err) {
+        console.error("SSE review parse error", err);
+      }
+    };
+
+    return () => sseReview.close();
   }, []);
 
   return (

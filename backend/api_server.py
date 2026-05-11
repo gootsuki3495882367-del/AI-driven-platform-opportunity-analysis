@@ -288,6 +288,24 @@ async def simulate_what_if(req: WhatIfRequest):
 async def history(sku_id: Optional[str] = None):
     return get_recent_incidents(sku_id=sku_id)
 
+@app.get("/stream_history")
+async def stream_history(request: Request, sku_id: Optional[str] = None):
+    """SSE endpoint to stream real-time history to the frontend."""
+    async def event_generator():
+        last_data = None
+        while True:
+            if await request.is_disconnected():
+                break
+
+            current_data = get_recent_incidents(sku_id=sku_id)
+            if current_data != last_data:
+                yield f"data: {json.dumps(current_data)}\n\n"
+                last_data = current_data
+
+            await asyncio.sleep(1)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
 
 @app.get("/stats")
 async def get_stats(sku_id: str = "SKU_001"):
@@ -506,6 +524,36 @@ async def strategy_review():
         }
 
     return executed_actions
+
+
+@app.get("/stream_strategy_review")
+async def stream_strategy_review(request: Request):
+    """SSE endpoint to stream real-time strategy review logs to the frontend."""
+    async def event_generator():
+        last_data = None
+        while True:
+            if await request.is_disconnected():
+                break
+
+            logs = get_audit_logs(limit=50)
+            executed_actions = [log for log in logs if log.get("action_taken")]
+
+            for action in executed_actions:
+                is_success = "SUCCESS" in str(action["action_taken"])
+                action["attribution"] = {
+                    "status": "Success" if is_success else "Pending",
+                    "market_share_impact": "+0.2%" if is_success else "0.0%",
+                    "revenue_impact": "+$1.2k" if is_success else "$0",
+                    "rag_update": "RAG constraint reinforced due to positive impact" if is_success else "Attribution analysis required"
+                }
+
+            if executed_actions != last_data:
+                yield f"data: {json.dumps(executed_actions)}\n\n"
+                last_data = executed_actions
+
+            await asyncio.sleep(1)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
 @app.post("/chat")
