@@ -36,20 +36,18 @@ const Notifications = ({ lang }) => {
   };
 
   useEffect(() => {
-    const fetchLogs = async () => {
+    const sseReview = new EventSource('http://localhost:8000/stream_strategy_review');
+    sseReview.onmessage = (e) => {
       try {
-        const res = await fetch('http://localhost:8000/strategy_review');
-        if (res.ok) {
-          const data = await res.json();
-          setLogs(data.slice(0, 5)); // Just top 5
-        }
-      } catch (e) {
-        console.error(e);
+        const data = JSON.parse(e.data);
+        setLogs(data.slice(0, 5)); // Just top 5
+      } catch (err) {
+        console.error("SSE strategy review parse error", err);
       }
     };
-    fetchLogs();
-    const interval = setInterval(fetchLogs, 10000);
-    return () => clearInterval(interval);
+    return () => {
+      sseReview.close();
+    };
   }, []);
 
   return (
