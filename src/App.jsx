@@ -8,6 +8,7 @@ import WhatIfSimulator from './components/WhatIfSimulator';
 import StrategyReview from './components/StrategyReview';
 import CompetitorAnalysis from './components/CompetitorAnalysis';
 import PlatformFeed from './components/PlatformFeed';
+import IntelligenceRadar from './components/IntelligenceRadar';
 import CommandHub from './components/CommandHub';
 import KnowledgeBase from './components/KnowledgeBase';
 import Settings from './components/Settings';
@@ -57,9 +58,16 @@ function App() {
   useEffect(() => {
     fetchStats();
     fetchHistory();
-    const interval = setInterval(() => {
-      fetchHistory();
-    }, 5000); // Poll history every 5 seconds
+
+    const sseHistory = new EventSource('http://localhost:8000/stream_history');
+    sseHistory.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        setAlerts(data);
+      } catch (err) {
+        console.error("SSE history parse error", err);
+      }
+    };
 
     const sseIncidents = new EventSource('http://localhost:8000/stream_incidents');
     sseIncidents.onmessage = (e) => {
@@ -84,7 +92,7 @@ function App() {
     return () => {
       sseIncidents.close();
       sseStats.close();
-      clearInterval(interval);
+      sseHistory.close();
     };
   }, []);
 
@@ -202,6 +210,7 @@ function App() {
 
         {currentView === 'feed' && (
           <div className="view-page-container">
+            <IntelligenceRadar lang={lang} alerts={alerts} />
             <PlatformFeed lang={lang} alerts={alerts} onRefresh={fetchHistory} />
           </div>
         )}
