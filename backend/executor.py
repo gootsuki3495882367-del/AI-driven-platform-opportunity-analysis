@@ -100,6 +100,9 @@ class ActionExecutor:
                 "message": "No changes applied. Review warnings above."
             }
 
+        # Keep track of old state to calculate impact
+        state = get_store_state(sku_id)
+
         # Step 2: Take KPI snapshot BEFORE execution
         record_kpi_snapshot(sku_id)
 
@@ -130,6 +133,12 @@ class ActionExecutor:
 
         # Step 7: Log to executed_actions
         estimated_impact = "Recovery expected within 4 hours"
+        if "new_price" in strategy_details and state and state.get("price"):
+            old_price = state.get("price")
+            new_price = strategy_details["new_price"]
+            change_pct = abs((new_price - old_price) / old_price) * 100
+            recovery_hours = max(1, int(change_pct * 1.5))
+            estimated_impact = f"Recovery expected within {recovery_hours} hours"
         log_executed_action(strategy_id, api_payload["action"], strategy_details, estimated_impact, sku_id=sku_id)
 
         return {

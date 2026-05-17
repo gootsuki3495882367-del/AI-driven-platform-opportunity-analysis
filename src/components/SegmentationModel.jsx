@@ -2,7 +2,7 @@ import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Users, Target, UserPlus } from 'lucide-react';
 
-const SegmentationModel = ({ lang }) => {
+const SegmentationModel = ({ lang, stats }) => {
   const t = {
     en: {
       title: "CONSUMER SEGMENTATION MODEL",
@@ -28,7 +28,14 @@ const SegmentationModel = ({ lang }) => {
     }
   }[lang || 'en'];
 
-  const data = [
+  const data = stats && stats.segmentation ? stats.segmentation.map(s => {
+    let name = s.name;
+    if (s.name === 'Loyalists') name = t.loyal;
+    if (s.name === 'Discount Seekers') name = t.discount;
+    if (s.name === 'Occasional') name = t.occasional;
+    if (s.name === 'New Adopters') name = t.new;
+    return { name, value: s.value, color: s.color };
+  }) : [
     { name: t.loyal, value: 45, color: '#00843d' },
     { name: t.discount, value: 30, color: '#ffb81c' },
     { name: t.occasional, value: 15, color: '#64748b' },
@@ -65,7 +72,7 @@ const SegmentationModel = ({ lang }) => {
           <div className="insight-item">
             <Users size={16} />
             <div>
-              <strong>{t.loyal.toUpperCase()} (45%)</strong>
+              <strong>{t.loyal.toUpperCase()} ({data[0].value}%)</strong>
               <p>{t.loyal_desc}</p>
             </div>
           </div>

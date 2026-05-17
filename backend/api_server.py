@@ -128,6 +128,74 @@ from db_manager import (
 )
 from executor import ActionExecutor
 
+
+def compute_dynamic_stats(state):
+    if not state:
+        return {
+            "sales": 42800, "marketShare": 18.5, "competitorGap": -1.2,
+            "sentiment": 92, "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
+            "segmentation": [
+                {"name": "Loyalists", "value": 45, "color": "#00843d"},
+                {"name": "Discount Seekers", "value": 30, "color": "#ffb81c"},
+                {"name": "Occasional", "value": 15, "color": "#64748b"},
+                {"name": "New Adopters", "value": 10, "color": "#10b981"}
+            ],
+            "opportunityMatrix": [
+                {"subject": "Price", "A": 80, "B": 70, "fullMark": 100},
+                {"subject": "Inventory", "A": 90, "B": 85, "fullMark": 100},
+                {"subject": "Trend", "A": 60, "B": 50, "fullMark": 100},
+                {"subject": "Competitor", "A": 40, "B": 60, "fullMark": 100},
+                {"subject": "Sentiment", "A": 75, "B": 80, "fullMark": 100}
+            ]
+        }
+
+    price = state.get("price", 19.99)
+    inventory = state.get("inventory", 100)
+    sales = price * inventory * 100
+    comp_price = state.get("competitor_price", price)
+    comp_gap = round(((price - comp_price) / comp_price) * 100, 1) if comp_price else 0
+
+    # Dynamic segmentation based on price
+    loyalist = 45
+    discount = 30
+    if comp_gap > 0: # Our price is higher, lose discount seekers
+        loyalist = 55
+        discount = 20
+    elif comp_gap < 0: # Our price is lower, gain discount seekers
+        loyalist = 35
+        discount = 40
+
+    # Dynamic opportunity matrix based on actual values
+    # Normalized to 0-100 for radar chart
+    norm_price = min(100, max(0, 100 - (comp_gap + 10) * 2)) if comp_price else 80
+    norm_inventory = min(100, max(0, (inventory / 500) * 100))
+
+    return {
+        "sales": round(sales, 2),
+        "marketShare": state.get("market_share", 18.5),
+        "competitorGap": comp_gap,
+        "sentiment": 92,
+        "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
+        "price": price,
+        "inventory": inventory,
+        "sku_id": state.get("sku_id", "SKU_001"),
+        "sku_name": state.get("name", "SKU_001"),
+        "segmentation": [
+            {"name": "Loyalists", "value": loyalist, "color": "#00843d"},
+            {"name": "Discount Seekers", "value": discount, "color": "#ffb81c"},
+            {"name": "Occasional", "value": 15, "color": "#64748b"},
+            {"name": "New Adopters", "value": 10, "color": "#10b981"}
+        ],
+        "opportunityMatrix": [
+            {"subject": "Price", "A": norm_price, "B": 70, "fullMark": 100},
+            {"subject": "Inventory", "A": norm_inventory, "B": 85, "fullMark": 100},
+            {"subject": "Trend", "A": 60, "B": 50, "fullMark": 100},
+            {"subject": "Competitor", "A": min(100, max(0, 100 + comp_gap * 2)), "B": 60, "fullMark": 100},
+            {"subject": "Sentiment", "A": 75, "B": 80, "fullMark": 100}
+        ]
+    }
+
+
 rag_engine = MarketMatrixRAG()
 executor = ActionExecutor()
 
@@ -173,30 +241,10 @@ async def stream_stats(request: Request, sku_id: str = "SKU_001"):
                 break
 
             state = get_store_state(sku_id)
-            if not state:
-                current_stats = {
-                    "sales": 42800, "marketShare": 18.5, "competitorGap": -1.2,
-                    "sentiment": 92, "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
-                }
-            else:
+            current_stats = compute_dynamic_stats(state)
+            if state:
                 jitter = random.uniform(-0.1, 0.1)
-                price = state.get("price", 19.99)
-                inventory = state.get("inventory", 100)
-                sales = price * inventory * 100
-                comp_price = state.get("competitor_price", price)
-                comp_gap = round(((price - comp_price) / comp_price) * 100, 1) if comp_price else 0
-
-                current_stats = {
-                    "sales": round(sales, 2),
-                    "marketShare": round(state.get("market_share", 18.5) + jitter, 2),
-                    "competitorGap": comp_gap,
-                    "sentiment": 92,
-                    "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
-                    "price": price,
-                    "inventory": inventory,
-                    "sku_id": sku_id,
-                    "sku_name": state.get("name", sku_id)
-                }
+                current_stats["marketShare"] = round(current_stats["marketShare"] + jitter, 2)
 
             yield f"data: {json.dumps(current_stats)}\n\n"
             await asyncio.sleep(1)
@@ -292,24 +340,7 @@ async def history(sku_id: Optional[str] = None):
 @app.get("/stats")
 async def get_stats(sku_id: str = "SKU_001"):
     state = get_store_state(sku_id)
-    if not state:
-        return {
-            "sales": 42800, "marketShare": 18.5, "competitorGap": -1.2,
-            "sentiment": 92, "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
-        }
-    comp_price = state.get("competitor_price", state.get("price", 0))
-    comp_gap = round(((state["price"] - comp_price) / comp_price) * 100, 1) if comp_price else 0
-    return {
-        "sales": round(state["price"] * state["inventory"] * 100, 2),
-        "marketShare": state.get("market_share", 18.5),
-        "competitorGap": comp_gap,
-        "sentiment": 92,
-        "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
-        "price": state.get("price"),
-        "inventory": state.get("inventory"),
-        "sku_id": sku_id,
-        "sku_name": state.get("name", sku_id)
-    }
+    return compute_dynamic_stats(state)
 
 
 @app.get("/kpi_trend/{sku_id}")
@@ -418,6 +449,7 @@ async def analyze_incident(req: AnalysisRequest):
 1. 用中文回答，引用相关策略约束
 2. 提及涉及的产品 SKU: {req.sku_id}
 3. 不要直接输出原始字段名
+4. 必须在 solutions 中生成恰好 3 个推荐方案
 
 请以 JSON 格式输出：
 {{
@@ -434,6 +466,7 @@ Rules:
 1. Cite relevant constraints in your analysis
 2. Include SKU ID ({req.sku_id}) in context
 3. Never output raw field names (Dimension_Price etc), use natural descriptions
+4. You must generate exactly 3 recommended solutions in the solutions array
 
 Output JSON format:
 {{
