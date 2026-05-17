@@ -2,7 +2,7 @@ import React from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { Layers } from 'lucide-react';
 
-const OpportunityMatrix = ({ activeAlert, lang }) => {
+const OpportunityMatrix = ({ activeAlert, lang, stats }) => {
   const t = {
     en: {
       title: "OPPORTUNITY-PRODUCT MATRIX",
@@ -43,13 +43,21 @@ const OpportunityMatrix = ({ activeAlert, lang }) => {
     { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
   ];
 
-  const data = activeAlert ? [
+  const data = stats && stats.opportunityMatrix ? stats.opportunityMatrix.map(s => {
+    let subject = s.subject;
+    if (s.subject === 'Price') subject = t.price;
+    if (s.subject === 'Inventory') subject = t.inventory;
+    if (s.subject === 'Trend') subject = t.trend;
+    if (s.subject === 'Competitor') subject = t.competitor;
+    if (s.subject === 'Sentiment') subject = t.sentiment;
+    return { ...s, subject };
+  }) : (activeAlert ? [
     { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? 30 : 80, B: 70, fullMark: 100 },
     { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? 40 : 90, B: 85, fullMark: 100 },
     { subject: t.trend, A: 60, B: 50, fullMark: 100 },
     { subject: t.competitor, A: 90, B: 60, fullMark: 100 },
     { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
-  ] : defaultData;
+  ] : defaultData);
 
   return (
     <section className="matrix-container glass-panel">
