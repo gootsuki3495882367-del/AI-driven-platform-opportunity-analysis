@@ -2,7 +2,7 @@ import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Users, Target, UserPlus } from 'lucide-react';
 
-const SegmentationModel = ({ lang }) => {
+const SegmentationModel = ({ lang, stats }) => {
   const t = {
     en: {
       title: "CONSUMER SEGMENTATION MODEL",
@@ -28,11 +28,21 @@ const SegmentationModel = ({ lang }) => {
     }
   }[lang || 'en'];
 
+  // Calculate dynamic values based on stats
+  const baseShare = stats?.marketShare || 18.5;
+  const gap = stats?.competitorGap || -1.2;
+
+  // Example logic: higher market share = more loyalists. larger gap = more discount seekers.
+  const loyalVal = Math.min(60, Math.max(20, Math.round(baseShare * 2)));
+  const discountVal = Math.min(50, Math.max(10, Math.round(Math.abs(gap) * 10)));
+  const occVal = Math.max(5, Math.round((100 - loyalVal - discountVal) * 0.6));
+  const newVal = Math.max(5, 100 - loyalVal - discountVal - occVal);
+
   const data = [
-    { name: t.loyal, value: 45, color: '#00843d' },
-    { name: t.discount, value: 30, color: '#ffb81c' },
-    { name: t.occasional, value: 15, color: '#64748b' },
-    { name: t.new, value: 10, color: '#10b981' }
+    { name: t.loyal, value: loyalVal, color: '#00843d' },
+    { name: t.discount, value: discountVal, color: '#ffb81c' },
+    { name: t.occasional, value: occVal, color: '#64748b' },
+    { name: t.new, value: newVal, color: '#10b981' }
   ];
 
   return (
@@ -65,7 +75,7 @@ const SegmentationModel = ({ lang }) => {
           <div className="insight-item">
             <Users size={16} />
             <div>
-              <strong>{t.loyal.toUpperCase()} (45%)</strong>
+              <strong>{t.loyal.toUpperCase()} ({loyalVal}%)</strong>
               <p>{t.loyal_desc}</p>
             </div>
           </div>
