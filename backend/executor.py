@@ -86,6 +86,7 @@ class ActionExecutor:
             return {"status": "FAILED", "reason": "Insufficient Permissions", "sku_id": sku_id}
 
         # Step 1: Pre-execution guardrails
+        state = get_store_state(sku_id)
         guardrail_warnings = self._check_guardrails(sku_id, strategy_details)
         if guardrail_warnings and not dry_run:
             # Log but don't block — include warnings in response
@@ -130,6 +131,12 @@ class ActionExecutor:
 
         # Step 7: Log to executed_actions
         estimated_impact = "Recovery expected within 4 hours"
+        if "new_price" in strategy_details and state:
+            current_price = state.get("price", 0)
+            if current_price > 0:
+                change_pct = abs(strategy_details["new_price"] - current_price) / current_price * 100
+                estimated_impact = f"Recovery expected within {max(1, int(change_pct * 2))} hours"
+
         log_executed_action(strategy_id, api_payload["action"], strategy_details, estimated_impact, sku_id=sku_id)
 
         return {

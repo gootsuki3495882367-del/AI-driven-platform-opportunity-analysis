@@ -2,7 +2,7 @@ import React from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { Layers } from 'lucide-react';
 
-const OpportunityMatrix = ({ activeAlert, lang }) => {
+const OpportunityMatrix = ({ activeAlert, lang, stats }) => {
   const t = {
     en: {
       title: "OPPORTUNITY-PRODUCT MATRIX",
@@ -34,21 +34,27 @@ const OpportunityMatrix = ({ activeAlert, lang }) => {
     }
   }[lang || 'en'];
 
-  // Mock data for the 4-Dimension Matrix
+  // Dynamic data mapping from stats
+  const priceScore = stats?.price ? Math.min(100, Math.round((stats.price / 30) * 100)) : 80;
+  const inventoryScore = stats?.inventory ? Math.min(100, Math.round((stats.inventory / 200) * 100)) : 90;
+  const trendScore = stats?.marketShare ? Math.min(100, Math.round(stats.marketShare * 3)) : 60;
+  const competitorScore = stats?.competitorGap !== undefined ? Math.min(100, Math.max(0, 50 - stats.competitorGap * 2)) : 40;
+  const sentimentScore = stats?.sentiment || 75;
+
   const defaultData = [
-    { subject: t.price, A: 80, B: 70, fullMark: 100 },
-    { subject: t.inventory, A: 90, B: 85, fullMark: 100 },
-    { subject: t.trend, A: 60, B: 50, fullMark: 100 },
-    { subject: t.competitor, A: 40, B: 60, fullMark: 100 },
-    { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
+    { subject: t.price, A: priceScore, B: 70, fullMark: 100 },
+    { subject: t.inventory, A: inventoryScore, B: 85, fullMark: 100 },
+    { subject: t.trend, A: trendScore, B: 50, fullMark: 100 },
+    { subject: t.competitor, A: competitorScore, B: 60, fullMark: 100 },
+    { subject: t.sentiment, A: sentimentScore, B: 80, fullMark: 100 },
   ];
 
   const data = activeAlert ? [
-    { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? 30 : 80, B: 70, fullMark: 100 },
-    { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? 40 : 90, B: 85, fullMark: 100 },
-    { subject: t.trend, A: 60, B: 50, fullMark: 100 },
-    { subject: t.competitor, A: 90, B: 60, fullMark: 100 },
-    { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
+    { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? 30 : priceScore, B: 70, fullMark: 100 },
+    { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? 40 : inventoryScore, B: 85, fullMark: 100 },
+    { subject: t.trend, A: trendScore, B: 50, fullMark: 100 },
+    { subject: t.competitor, A: competitorScore + 20, B: 60, fullMark: 100 },
+    { subject: t.sentiment, A: sentimentScore, B: 80, fullMark: 100 },
   ] : defaultData;
 
   return (
