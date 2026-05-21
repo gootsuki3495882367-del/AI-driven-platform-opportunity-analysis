@@ -40,6 +40,20 @@ const StrategyReview = ({ lang, onClose }) => {
       setLoading(false);
     };
     fetchLogs();
+
+    const sseStrategyReview = new EventSource('http://localhost:8000/stream_strategy_review');
+    sseStrategyReview.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        setLogs(data);
+      } catch (err) {
+        console.error("SSE strategy review parse error", err);
+      }
+    };
+
+    return () => {
+      sseStrategyReview.close();
+    };
   }, []);
 
   return (

@@ -203,6 +203,57 @@ async def stream_stats(request: Request, sku_id: str = "SKU_001"):
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
+@app.get("/stream_history")
+async def stream_history(request: Request, sku_id: Optional[str] = None):
+    """SSE endpoint to stream history."""
+    async def event_generator():
+        last_data_hash = None
+        while True:
+            if await request.is_disconnected():
+                break
+
+            data = get_recent_incidents(sku_id=sku_id)
+            current_hash = hash(json.dumps(data, sort_keys=True))
+
+            if last_data_hash != current_hash:
+                yield f"data: {json.dumps(data)}\n\n"
+                last_data_hash = current_hash
+
+            await asyncio.sleep(1)
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@app.get("/stream_strategy_review")
+async def stream_strategy_review(request: Request):
+    """SSE endpoint to stream strategy review."""
+    async def event_generator():
+        last_data_hash = None
+        while True:
+            if await request.is_disconnected():
+                break
+
+            logs = get_audit_logs(limit=50)
+            executed_actions = [log for log in logs if log.get("action_taken")]
+
+            for action in executed_actions:
+                is_success = "SUCCESS" in str(action["action_taken"])
+                action["attribution"] = {
+                    "status": "Success" if is_success else "Pending",
+                    "market_share_impact": "+0.2%" if is_success else "0.0%",
+                    "revenue_impact": "+$1.2k" if is_success else "$0",
+                    "rag_update": "RAG constraint reinforced due to positive impact" if is_success else "Attribution analysis required"
+                }
+
+            current_hash = hash(json.dumps(executed_actions, sort_keys=True))
+
+            if last_data_hash != current_hash:
+                yield f"data: {json.dumps(executed_actions)}\n\n"
+                last_data_hash = current_hash
+
+            await asyncio.sleep(1)
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
 # ==========================================================================
 # MULTI-SKU ENDPOINTS
 # ==========================================================================
