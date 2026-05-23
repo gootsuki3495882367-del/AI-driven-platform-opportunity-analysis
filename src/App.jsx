@@ -59,6 +59,7 @@ function App() {
     fetchHistory();
     const interval = setInterval(() => {
       fetchHistory();
+      fetchStats();
     }, 5000); // Poll history every 5 seconds
 
     const sseIncidents = new EventSource('http://localhost:8000/stream_incidents');
@@ -167,7 +168,7 @@ function App() {
                 lang={lang}
                 onExecuteSuccess={fetchStats}
               />
-              <OpportunityMatrix activeAlert={activeAlert} lang={lang} />
+              <OpportunityMatrix activeAlert={activeAlert} lang={lang} stats={stats} />
               <WhatIfSimulator lang={lang} onExecuteSuccess={fetchStats} />
             </div>
             <div className="station-column">
@@ -179,7 +180,7 @@ function App() {
                 trustThreshold={trustThreshold}
                 onExecuteSuccess={fetchStats}
               />
-              <SegmentationModel lang={lang} />
+              <SegmentationModel lang={lang} stats={stats} />
             </div>
           </div>
         )}
@@ -196,7 +197,7 @@ function App() {
 
         {currentView === 'segmentation' && (
           <div className="view-page-container">
-            <SegmentationModel lang={lang} />
+            <SegmentationModel lang={lang} stats={stats} />
           </div>
         )}
 

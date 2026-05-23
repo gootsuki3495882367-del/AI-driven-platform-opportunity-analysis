@@ -2,7 +2,7 @@ import React from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { Layers } from 'lucide-react';
 
-const OpportunityMatrix = ({ activeAlert, lang }) => {
+const OpportunityMatrix = ({ activeAlert, lang, stats }) => {
   const t = {
     en: {
       title: "OPPORTUNITY-PRODUCT MATRIX",
@@ -36,16 +36,16 @@ const OpportunityMatrix = ({ activeAlert, lang }) => {
 
   // Mock data for the 4-Dimension Matrix
   const defaultData = [
-    { subject: t.price, A: 80, B: 70, fullMark: 100 },
-    { subject: t.inventory, A: 90, B: 85, fullMark: 100 },
+    { subject: t.price, A: stats?.price ? Math.min(100, stats.price * 2) : 80, B: 70, fullMark: 100 },
+    { subject: t.inventory, A: stats?.inventory ? Math.min(100, stats.inventory) : 90, B: 85, fullMark: 100 },
     { subject: t.trend, A: 60, B: 50, fullMark: 100 },
-    { subject: t.competitor, A: 40, B: 60, fullMark: 100 },
-    { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
+    { subject: t.competitor, A: stats?.competitorGap ? Math.max(0, 100 - Math.abs(stats.competitorGap)*10) : 40, B: 60, fullMark: 100 },
+    { subject: t.sentiment, A: stats?.sentiment || 75, B: 80, fullMark: 100 },
   ];
 
   const data = activeAlert ? [
-    { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? 30 : 80, B: 70, fullMark: 100 },
-    { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? 40 : 90, B: 85, fullMark: 100 },
+    { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? 30 : (stats?.price ? Math.min(100, stats.price * 2) : 80), B: 70, fullMark: 100 },
+    { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? 40 : (stats?.inventory ? Math.min(100, stats.inventory) : 90), B: 85, fullMark: 100 },
     { subject: t.trend, A: 60, B: 50, fullMark: 100 },
     { subject: t.competitor, A: 90, B: 60, fullMark: 100 },
     { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },

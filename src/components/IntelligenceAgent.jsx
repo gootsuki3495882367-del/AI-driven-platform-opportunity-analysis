@@ -42,6 +42,23 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
     const analyzeAlert = async () => {
       if (activeAlert) {
         setIsAnalyzing(true);
+        if (activeAlert.suggestions) {
+          try {
+            const data = typeof activeAlert.suggestions === 'string' ? JSON.parse(activeAlert.suggestions) : activeAlert.suggestions;
+            const newMsg = {
+              id: Date.now(),
+              role: 'assistant',
+              text: data.text,
+              details: data.details,
+              solutions: data.solutions
+            };
+            setMessages(prev => [...prev, newMsg]);
+            setIsAnalyzing(false);
+            return;
+          } catch (e) {
+            console.error("Error parsing suggestions", e);
+          }
+        }
         try {
           const response = await fetch('http://localhost:8000/analyze_incident', {
             method: 'POST',
