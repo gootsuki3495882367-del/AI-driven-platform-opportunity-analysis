@@ -419,11 +419,15 @@ async def analyze_incident(req: AnalysisRequest):
 2. 提及涉及的产品 SKU: {req.sku_id}
 3. 不要直接输出原始字段名
 
-请以 JSON 格式输出：
+请以 JSON 格式输出（必须生成正好 3 个方案）：
 {{
     "text": "简短摘要（引用策略约束）",
     "details": [{{"label": "指标名称", "value": "数值"}}],
-    "solutions": [{{"id": "S1", "title": "方案名称", "desc": "方案描述", "pros": "优势", "cons": "风险"}}]
+    "solutions": [
+        {{"id": "S1", "title": "方案1名称", "desc": "方案1描述", "pros": "优势", "cons": "风险"}},
+        {{"id": "S2", "title": "方案2名称", "desc": "方案2描述", "pros": "优势", "cons": "风险"}},
+        {{"id": "S3", "title": "方案3名称", "desc": "方案3描述", "pros": "优势", "cons": "风险"}}
+    ]
 }}"""
     else:
         system_prompt = f"""You are the CP Intelligence Agent.
@@ -435,11 +439,15 @@ Rules:
 2. Include SKU ID ({req.sku_id}) in context
 3. Never output raw field names (Dimension_Price etc), use natural descriptions
 
-Output JSON format:
+Output JSON format (must generate exactly 3 solutions):
 {{
     "text": "Brief summary citing constraints",
     "details": [{{"label": "Label", "value": "Value"}}],
-    "solutions": [{{"id": "S1", "title": "Title", "desc": "Description citing rules", "pros": "Pros", "cons": "Cons"}}]
+    "solutions": [
+        {{"id": "S1", "title": "Title 1", "desc": "Description 1", "pros": "Pros", "cons": "Cons"}},
+        {{"id": "S2", "title": "Title 2", "desc": "Description 2", "pros": "Pros", "cons": "Cons"}},
+        {{"id": "S3", "title": "Title 3", "desc": "Description 3", "pros": "Pros", "cons": "Cons"}}
+    ]
 }}"""
 
     user_prompt = f"Incident Detected: {json.dumps(req.incident)}"
