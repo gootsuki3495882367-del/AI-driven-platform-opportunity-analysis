@@ -2,7 +2,7 @@ import React from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { Layers } from 'lucide-react';
 
-const OpportunityMatrix = ({ activeAlert, lang }) => {
+const OpportunityMatrix = ({ activeAlert, lang, stats }) => {
   const t = {
     en: {
       title: "OPPORTUNITY-PRODUCT MATRIX",
@@ -34,21 +34,23 @@ const OpportunityMatrix = ({ activeAlert, lang }) => {
     }
   }[lang || 'en'];
 
-  // Mock data for the 4-Dimension Matrix
+  // Dynamic data for the 4-Dimension Matrix based on backend stats
+  const dynamicMatrix = stats?.matrix || [80, 90, 60, 40, 75];
+
   const defaultData = [
-    { subject: t.price, A: 80, B: 70, fullMark: 100 },
-    { subject: t.inventory, A: 90, B: 85, fullMark: 100 },
-    { subject: t.trend, A: 60, B: 50, fullMark: 100 },
-    { subject: t.competitor, A: 40, B: 60, fullMark: 100 },
-    { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
+    { subject: t.price, A: dynamicMatrix[0], B: 70, fullMark: 100 },
+    { subject: t.inventory, A: dynamicMatrix[1], B: 85, fullMark: 100 },
+    { subject: t.trend, A: dynamicMatrix[2], B: 50, fullMark: 100 },
+    { subject: t.competitor, A: dynamicMatrix[3], B: 60, fullMark: 100 },
+    { subject: t.sentiment, A: dynamicMatrix[4], B: 80, fullMark: 100 },
   ];
 
   const data = activeAlert ? [
-    { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? 30 : 80, B: 70, fullMark: 100 },
-    { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? 40 : 90, B: 85, fullMark: 100 },
-    { subject: t.trend, A: 60, B: 50, fullMark: 100 },
-    { subject: t.competitor, A: 90, B: 60, fullMark: 100 },
-    { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
+    { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? 30 : dynamicMatrix[0], B: 70, fullMark: 100 },
+    { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? 40 : dynamicMatrix[1], B: 85, fullMark: 100 },
+    { subject: t.trend, A: dynamicMatrix[2], B: 50, fullMark: 100 },
+    { subject: t.competitor, A: activeAlert.type.includes('Competitor') ? 90 : dynamicMatrix[3], B: 60, fullMark: 100 },
+    { subject: t.sentiment, A: dynamicMatrix[4], B: 80, fullMark: 100 },
   ] : defaultData;
 
   return (
