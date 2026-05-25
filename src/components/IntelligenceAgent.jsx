@@ -42,6 +42,21 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
     const analyzeAlert = async () => {
       if (activeAlert) {
         setIsAnalyzing(true);
+        if (activeAlert.suggestions) {
+            // Bypass redundant API calls and immediately render pre-computed AI suggestions
+            const data = typeof activeAlert.suggestions === 'string' ? JSON.parse(activeAlert.suggestions) : activeAlert.suggestions;
+            const newMsg = {
+                id: Date.now(),
+                role: 'assistant',
+                type: 'analysis',
+                content: data,
+                context: activeAlert.type
+            };
+            setMessages(prev => [...prev, newMsg]);
+            setIsAnalyzing(false);
+            return;
+        }
+
         try {
           const response = await fetch('http://localhost:8000/analyze_incident', {
             method: 'POST',

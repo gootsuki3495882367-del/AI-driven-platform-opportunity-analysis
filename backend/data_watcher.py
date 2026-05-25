@@ -33,7 +33,8 @@ def trigger_ai_analysis(incident_id, incident_data):
             json={
                 "model": "DeepSeek-V3",
                 "incident": incident_data,
-                "lang": "en"
+                "lang": "en",
+                "sku_id": incident_data.get("sku_id", "SKU_001")
             },
             timeout=15
         )
