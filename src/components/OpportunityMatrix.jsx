@@ -2,7 +2,7 @@ import React from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { Layers } from 'lucide-react';
 
-const OpportunityMatrix = ({ activeAlert, lang }) => {
+const OpportunityMatrix = ({ activeAlert, lang, stats }) => {
   const t = {
     en: {
       title: "OPPORTUNITY-PRODUCT MATRIX",
@@ -43,13 +43,23 @@ const OpportunityMatrix = ({ activeAlert, lang }) => {
     { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
   ];
 
+  // Use stats to dynamically populate matrix
+  const currentPriceScore = stats?.competitorGap ? Math.max(0, 100 - (stats.competitorGap * 2)) : 80;
+  const currentInvScore = stats?.inventory ? Math.min(100, (stats.inventory / 200) * 100) : 90;
+
   const data = activeAlert ? [
-    { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? 30 : 80, B: 70, fullMark: 100 },
-    { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? 40 : 90, B: 85, fullMark: 100 },
+    { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? Math.max(20, currentPriceScore - 40) : currentPriceScore, B: 70, fullMark: 100 },
+    { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? Math.max(20, currentInvScore - 30) : currentInvScore, B: 85, fullMark: 100 },
     { subject: t.trend, A: 60, B: 50, fullMark: 100 },
     { subject: t.competitor, A: 90, B: 60, fullMark: 100 },
-    { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
-  ] : defaultData;
+    { subject: t.sentiment, A: stats?.sentiment || 75, B: 80, fullMark: 100 },
+  ] : [
+    { subject: t.price, A: currentPriceScore, B: 70, fullMark: 100 },
+    { subject: t.inventory, A: currentInvScore, B: 85, fullMark: 100 },
+    { subject: t.trend, A: 60, B: 50, fullMark: 100 },
+    { subject: t.competitor, A: 40, B: 60, fullMark: 100 },
+    { subject: t.sentiment, A: stats?.sentiment || 75, B: 80, fullMark: 100 },
+  ];
 
   return (
     <section className="matrix-container glass-panel">
