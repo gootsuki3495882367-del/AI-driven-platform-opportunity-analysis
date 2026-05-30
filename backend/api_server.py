@@ -12,6 +12,10 @@ from fastapi.responses import StreamingResponse
 # Load local environment variables
 load_dotenv()
 
+GLOBAL_SETTINGS = {
+    "trust_threshold": 5.0
+}
+
 app = FastAPI(title="CP Intelligence API Gateway v2")
 
 # Enable CORS for React frontend
@@ -240,43 +244,19 @@ async def portfolio_summary():
 # ==========================================================================
 # WHAT-IF SIMULATION
 # ==========================================================================
+from market_simulator import calculate_simulation
 
 @app.post("/simulate_what_if")
 async def simulate_what_if(req: WhatIfRequest):
     state = get_store_state(req.sku_id)
     policies = get_policies(sku_id=req.sku_id)
-    warnings = []
 
-    # Check for policy violations in simulation
-    for p in policies:
-        rule = p["rule"].lower()
-        if "maintain price within +/- 5%" in rule:
-            if abs(req.price_change) > 5.0:
-                warnings.append(f"⚠ Violation: {p['rule']}")
-        if "inventory" in rule and "50" in rule:
-            cur_inv = state.get("inventory", 100) if state else 100
-            if cur_inv < 50:
-                warnings.append(f"⚠ Low inventory ({cur_inv}u). {p['rule']}")
-
-    base_market_share = state.get("market_share", 18.5) if state else 18.5
-    price = state.get("price", 19.99) if state else 19.99
-    inventory = state.get("inventory", 100) if state else 100
-    base_revenue = price * inventory * 100
-
-    # Elasticity models
-    share_impact = (-req.price_change * 0.15) + (req.inventory_change * 0.05)
-    rev_impact = (req.price_change * 0.5) + (req.inventory_change * 0.2)
-    new_market_share = base_market_share + share_impact
-    new_revenue = base_revenue * (1 + rev_impact / 100)
+    simulation_result = calculate_simulation(req.price_change, req.inventory_change, state, policies)
 
     return {
         "sku_id": req.sku_id,
         "sku_name": state.get("name", req.sku_id) if state else req.sku_id,
-        "predicted_share": round(new_market_share, 1),
-        "predicted_revenue": round(new_revenue, 0),
-        "share_change": round(share_impact, 1),
-        "revenue_change": round(rev_impact, 1),
-        "warnings": warnings
+        **simulation_result
     }
 
 
@@ -384,13 +364,14 @@ async def get_settings():
         "deepseek_key": os.getenv("DEEPSEEK_API_KEY", "")[:8] + "...",
         "qwen_key": os.getenv("DASHSCOPE_API_KEY", "")[:8] + "...",
         "openai_key": os.getenv("OPENAI_API_KEY", "")[:8] + "...",
-        "trust_threshold": 5.0
+        "trust_threshold": GLOBAL_SETTINGS["trust_threshold"]
     }
 
 
 @app.post("/settings")
 async def update_settings(req: SettingsRequest):
-    return {"status": "ok", "message": "Settings updated (Mock)"}
+    GLOBAL_SETTINGS["trust_threshold"] = req.trust_threshold
+    return {"status": "ok", "message": "Settings updated"}
 
 
 # ==========================================================================
@@ -462,7 +443,7 @@ Output JSON format:
             comp_price = raw.get("comp_price")
             if cp_price and comp_price:
                 diff_pct = abs(cp_price - comp_price) / cp_price * 100
-                if diff_pct <= req.trust_threshold:
+                if diff_pct <= GLOBAL_SETTINGS["trust_threshold"]:
                     strategy_details = {"sku": req.incident.get("platform"), "new_price": comp_price, "reason": "Auto-Pilot Match"}
                     exec_res = executor.execute_strategy(f"AUTO_{req.incident.get('id')}", strategy_details, sku_id=req.sku_id)
                     
@@ -498,11 +479,34 @@ async def strategy_review():
 
     for action in executed_actions:
         is_success = "SUCCESS" in str(action["action_taken"])
+        sku_id = action.get("sku_id")
+
+        # Calculate true impact using kpi_snapshots
+        market_share_impact = "0.0%"
+        revenue_impact = "$0"
+        rag_update = "Attribution analysis required"
+
+        if is_success and sku_id:
+            trends = get_kpi_trend(sku_id, limit=2)
+            if len(trends) >= 2:
+                # index 0 is newest, index 1 is older
+                latest = trends[0]
+                previous = trends[1]
+
+                share_diff = latest.get("market_share", 0) - previous.get("market_share", 0)
+                rev_diff = latest.get("revenue", 0) - previous.get("revenue", 0)
+
+                market_share_impact = f"{'+' if share_diff >= 0 else ''}{share_diff:.2f}%"
+                revenue_impact = f"{'+' if rev_diff >= 0 else '-'}${abs(rev_diff)/1000:.1f}k"
+
+                if share_diff >= 0 or rev_diff >= 0:
+                    rag_update = "RAG constraint reinforced due to positive impact"
+
         action["attribution"] = {
             "status": "Success" if is_success else "Pending",
-            "market_share_impact": "+0.2%" if is_success else "0.0%",
-            "revenue_impact": "+$1.2k" if is_success else "$0",
-            "rag_update": "RAG constraint reinforced due to positive impact" if is_success else "Attribution analysis required"
+            "market_share_impact": market_share_impact,
+            "revenue_impact": revenue_impact,
+            "rag_update": rag_update
         }
 
     return executed_actions
