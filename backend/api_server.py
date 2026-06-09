@@ -292,23 +292,22 @@ async def history(sku_id: Optional[str] = None):
 @app.get("/stats")
 async def get_stats(sku_id: str = "SKU_001"):
     state = get_store_state(sku_id)
-    if not state:
+    summary = get_portfolio_summary()
+    if not summary:
         return {
             "sales": 42800, "marketShare": 18.5, "competitorGap": -1.2,
             "sentiment": 92, "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
         }
-    comp_price = state.get("competitor_price", state.get("price", 0))
-    comp_gap = round(((state["price"] - comp_price) / comp_price) * 100, 1) if comp_price else 0
     return {
-        "sales": round(state["price"] * state["inventory"] * 100, 2),
-        "marketShare": state.get("market_share", 18.5),
-        "competitorGap": comp_gap,
+        "sales": summary.get("total_portfolio_value", 42800),
+        "marketShare": summary.get("avg_market_share", 18.5),
+        "competitorGap": summary.get("avg_price_gap_pct", -1.2),
         "sentiment": 92,
         "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
-        "price": state.get("price"),
-        "inventory": state.get("inventory"),
+        "price": state.get("price") if state else None,
+        "inventory": state.get("inventory") if state else None,
         "sku_id": sku_id,
-        "sku_name": state.get("name", sku_id)
+        "sku_name": state.get("name", sku_id) if state else sku_id
     }
 
 
