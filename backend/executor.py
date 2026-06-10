@@ -120,8 +120,12 @@ class ActionExecutor:
         time.sleep(0.3)  # Reduced from 1s for better UX
 
         # Step 5: Apply changes to DB
-        if "new_price" in strategy_details:
-            update_store_state(sku_id, price=strategy_details["new_price"])
+        old_state = get_store_state(sku_id)
+        old_price = old_state.get("price", 0) if old_state else 0
+        new_price = strategy_details.get("new_price")
+
+        if new_price is not None:
+            update_store_state(sku_id, price=new_price)
         if "new_inventory" in strategy_details:
             update_store_state(sku_id, inventory=strategy_details["new_inventory"])
 
@@ -129,7 +133,17 @@ class ActionExecutor:
         record_kpi_snapshot(sku_id)
 
         # Step 7: Log to executed_actions
+        # Calculate dynamic estimated recovery time
         estimated_impact = "Recovery expected within 4 hours"
+        if old_price > 0 and new_price is not None:
+            pct_change = abs((new_price - old_price) / old_price) * 100
+            if pct_change > 10:
+                estimated_impact = "Recovery expected within 12 hours"
+            elif pct_change > 5:
+                estimated_impact = "Recovery expected within 8 hours"
+            else:
+                estimated_impact = "Recovery expected within 2 hours"
+
         log_executed_action(strategy_id, api_payload["action"], strategy_details, estimated_impact, sku_id=sku_id)
 
         return {
