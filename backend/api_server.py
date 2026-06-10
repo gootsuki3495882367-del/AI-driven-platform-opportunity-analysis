@@ -290,26 +290,38 @@ async def history(sku_id: Optional[str] = None):
 
 
 @app.get("/stats")
-async def get_stats(sku_id: str = "SKU_001"):
-    state = get_store_state(sku_id)
-    if not state:
-        return {
-            "sales": 42800, "marketShare": 18.5, "competitorGap": -1.2,
-            "sentiment": 92, "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
-        }
-    comp_price = state.get("competitor_price", state.get("price", 0))
-    comp_gap = round(((state["price"] - comp_price) / comp_price) * 100, 1) if comp_price else 0
-    return {
-        "sales": round(state["price"] * state["inventory"] * 100, 2),
-        "marketShare": state.get("market_share", 18.5),
-        "competitorGap": comp_gap,
+async def get_stats(sku_id: Optional[str] = None):
+    # Calculate portfolio summary dynamically instead of single SKU static returns
+    summary = get_portfolio_summary()
+
+    # Check if we also want to embed specific SKU info
+    if sku_id:
+        state = get_store_state(sku_id)
+    else:
+        state = get_store_state("SKU_001") # fallback for SKU specific details
+
+    # Extract dynamic values or fallbacks if DB is empty
+    market_share = summary.get("avg_market_share") if summary.get("avg_market_share") is not None else 18.5
+    price_gap = summary.get("avg_price_gap_pct") if summary.get("avg_price_gap_pct") is not None else -1.2
+    portfolio_value = summary.get("total_portfolio_value") if summary.get("total_portfolio_value") is not None else 42800
+
+    base_response = {
+        "sales": portfolio_value,
+        "marketShare": market_share,
+        "competitorGap": price_gap,
         "sentiment": 92,
-        "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
-        "price": state.get("price"),
-        "inventory": state.get("inventory"),
-        "sku_id": sku_id,
-        "sku_name": state.get("name", sku_id)
+        "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
     }
+
+    if state:
+        base_response.update({
+            "price": state.get("price"),
+            "inventory": state.get("inventory"),
+            "sku_id": state.get("sku_id", sku_id),
+            "sku_name": state.get("name", sku_id)
+        })
+
+    return base_response
 
 
 @app.get("/kpi_trend/{sku_id}")
@@ -418,12 +430,17 @@ async def analyze_incident(req: AnalysisRequest):
 1. 用中文回答，引用相关策略约束
 2. 提及涉及的产品 SKU: {req.sku_id}
 3. 不要直接输出原始字段名
+4. 必须准确生成 3 个不同的推荐执行方案（solutions）
 
 请以 JSON 格式输出：
 {{
     "text": "简短摘要（引用策略约束）",
     "details": [{{"label": "指标名称", "value": "数值"}}],
-    "solutions": [{{"id": "S1", "title": "方案名称", "desc": "方案描述", "pros": "优势", "cons": "风险"}}]
+    "solutions": [
+        {{"id": "S1", "title": "方案1名称", "desc": "方案1描述", "pros": "优势", "cons": "风险"}},
+        {{"id": "S2", "title": "方案2名称", "desc": "方案2描述", "pros": "优势", "cons": "风险"}},
+        {{"id": "S3", "title": "方案3名称", "desc": "方案3描述", "pros": "优势", "cons": "风险"}}
+    ]
 }}"""
     else:
         system_prompt = f"""You are the CP Intelligence Agent.
@@ -434,12 +451,17 @@ Rules:
 1. Cite relevant constraints in your analysis
 2. Include SKU ID ({req.sku_id}) in context
 3. Never output raw field names (Dimension_Price etc), use natural descriptions
+4. You MUST generate exactly 3 distinct strategic solutions.
 
 Output JSON format:
 {{
     "text": "Brief summary citing constraints",
     "details": [{{"label": "Label", "value": "Value"}}],
-    "solutions": [{{"id": "S1", "title": "Title", "desc": "Description citing rules", "pros": "Pros", "cons": "Cons"}}]
+    "solutions": [
+        {{"id": "S1", "title": "Title 1", "desc": "Description 1", "pros": "Pros", "cons": "Cons"}},
+        {{"id": "S2", "title": "Title 2", "desc": "Description 2", "pros": "Pros", "cons": "Cons"}},
+        {{"id": "S3", "title": "Title 3", "desc": "Description 3", "pros": "Pros", "cons": "Cons"}}
+    ]
 }}"""
 
     user_prompt = f"Incident Detected: {json.dumps(req.incident)}"

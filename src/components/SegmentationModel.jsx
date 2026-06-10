@@ -2,7 +2,7 @@ import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Users, Target, UserPlus } from 'lucide-react';
 
-const SegmentationModel = ({ lang }) => {
+const SegmentationModel = ({ lang, stats }) => {
   const t = {
     en: {
       title: "CONSUMER SEGMENTATION MODEL",
@@ -28,11 +28,22 @@ const SegmentationModel = ({ lang }) => {
     }
   }[lang || 'en'];
 
+  // Dynamically adjust segmentation based on current market share and sentiment
+  const baseLoyal = 45;
+  const marketShareMod = (stats?.marketShare || 18.5) - 18.5; // + or - based on share
+  const sentimentMod = (stats?.sentiment || 92) - 92; // + or - based on sentiment
+
+  const dynLoyal = Math.max(10, Math.min(80, Math.round(baseLoyal + marketShareMod * 2 + sentimentMod * 0.5)));
+  const dynNew = Math.max(5, Math.min(50, Math.round(10 + marketShareMod)));
+  const remaining = 100 - dynLoyal - dynNew;
+  const dynDiscount = Math.max(10, Math.round(remaining * 0.6));
+  const dynOccasional = 100 - dynLoyal - dynNew - dynDiscount;
+
   const data = [
-    { name: t.loyal, value: 45, color: '#00843d' },
-    { name: t.discount, value: 30, color: '#ffb81c' },
-    { name: t.occasional, value: 15, color: '#64748b' },
-    { name: t.new, value: 10, color: '#10b981' }
+    { name: t.loyal, value: dynLoyal, color: '#00843d' },
+    { name: t.discount, value: dynDiscount, color: '#ffb81c' },
+    { name: t.occasional, value: dynOccasional, color: '#64748b' },
+    { name: t.new, value: dynNew, color: '#10b981' }
   ];
 
   return (
