@@ -48,8 +48,15 @@ const Notifications = ({ lang }) => {
       }
     };
     fetchLogs();
-    const interval = setInterval(fetchLogs, 10000);
-    return () => clearInterval(interval);
+
+    const sseIncidents = new EventSource('http://localhost:8000/stream_incidents');
+    sseIncidents.onmessage = () => {
+      fetchLogs();
+    };
+
+    return () => {
+      sseIncidents.close();
+    };
   }, []);
 
   return (
