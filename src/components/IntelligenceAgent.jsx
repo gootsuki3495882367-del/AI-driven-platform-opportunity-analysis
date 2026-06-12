@@ -41,6 +41,27 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
   useEffect(() => {
     const analyzeAlert = async () => {
       if (activeAlert) {
+        if (activeAlert.suggestions) {
+          let parsedSuggestions = activeAlert.suggestions;
+          if (typeof parsedSuggestions === 'string') {
+            try {
+              parsedSuggestions = JSON.parse(parsedSuggestions);
+            } catch(e) {
+              console.error("Failed to parse suggestions", e);
+            }
+          }
+          if (parsedSuggestions && parsedSuggestions.solutions) {
+            setMessages(prev => [...prev, {
+              id: Date.now(),
+              role: 'assistant',
+              text: parsedSuggestions.text || (lang === 'en' ? "Pre-analysis complete. Proposed solutions:" : "预分析完成。建议方案如下："),
+              details: parsedSuggestions.details,
+              solutions: parsedSuggestions.solutions
+            }]);
+            return;
+          }
+        }
+
         setIsAnalyzing(true);
         try {
           const response = await fetch('http://localhost:8000/analyze_incident', {
@@ -105,7 +126,11 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           strategy_id: solution.id || 'MANUAL', 
-          strategy_details: { title: solution.title },
+          strategy_details: {
+            title: solution.title,
+            new_price: solution.new_price,
+            new_inventory: solution.new_inventory
+          },
           lang: lang 
         })
       });
