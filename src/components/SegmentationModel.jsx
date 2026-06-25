@@ -2,7 +2,7 @@ import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Users, Target, UserPlus } from 'lucide-react';
 
-const SegmentationModel = ({ lang }) => {
+const SegmentationModel = ({ lang, stats }) => {
   const t = {
     en: {
       title: "CONSUMER SEGMENTATION MODEL",
@@ -28,7 +28,17 @@ const SegmentationModel = ({ lang }) => {
     }
   }[lang || 'en'];
 
-  const data = [
+  // Use stats.segmentation if available, otherwise fallback to default mock data
+  const data = stats?.segmentation ? stats.segmentation.map(s => ({
+    name: {
+      "Loyalists": t.loyal,
+      "Discount Seekers": t.discount,
+      "Occasional": t.occasional,
+      "New Adopters": t.new
+    }[s.name] || s.name,
+    value: s.value,
+    color: s.color
+  })) : [
     { name: t.loyal, value: 45, color: '#00843d' },
     { name: t.discount, value: 30, color: '#ffb81c' },
     { name: t.occasional, value: 15, color: '#64748b' },

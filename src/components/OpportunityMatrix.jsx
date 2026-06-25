@@ -2,7 +2,7 @@ import React from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { Layers } from 'lucide-react';
 
-const OpportunityMatrix = ({ activeAlert, lang }) => {
+const OpportunityMatrix = ({ activeAlert, lang, stats }) => {
   const t = {
     en: {
       title: "OPPORTUNITY-PRODUCT MATRIX",
@@ -34,7 +34,7 @@ const OpportunityMatrix = ({ activeAlert, lang }) => {
     }
   }[lang || 'en'];
 
-  // Mock data for the 4-Dimension Matrix
+  // Default data fallback if stats is empty
   const defaultData = [
     { subject: t.price, A: 80, B: 70, fullMark: 100 },
     { subject: t.inventory, A: 90, B: 85, fullMark: 100 },
@@ -43,13 +43,30 @@ const OpportunityMatrix = ({ activeAlert, lang }) => {
     { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
   ];
 
-  const data = activeAlert ? [
-    { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? 30 : 80, B: 70, fullMark: 100 },
-    { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? 40 : 90, B: 85, fullMark: 100 },
-    { subject: t.trend, A: 60, B: 50, fullMark: 100 },
-    { subject: t.competitor, A: 90, B: 60, fullMark: 100 },
-    { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
-  ] : defaultData;
+  let data = defaultData;
+  if (stats?.matrixData) {
+    data = stats.matrixData.map(d => ({
+      ...d,
+      subject: {
+        "Price": t.price,
+        "Inventory": t.inventory,
+        "Trend": t.trend,
+        "Competitor": t.competitor,
+        "Sentiment": t.sentiment
+      }[d.subject] || d.subject
+    }));
+  }
+
+  // Override if there is an active alert (simulate alert context focus)
+  if (activeAlert) {
+    data = [
+      { subject: t.price, A: activeAlert.type.includes('Pricing') || activeAlert.type.includes('价格') ? 30 : 80, B: 70, fullMark: 100 },
+      { subject: t.inventory, A: activeAlert.platform === 'Aldi' ? 40 : 90, B: 85, fullMark: 100 },
+      { subject: t.trend, A: 60, B: 50, fullMark: 100 },
+      { subject: t.competitor, A: 90, B: 60, fullMark: 100 },
+      { subject: t.sentiment, A: 75, B: 80, fullMark: 100 },
+    ];
+  }
 
   return (
     <section className="matrix-container glass-panel">
