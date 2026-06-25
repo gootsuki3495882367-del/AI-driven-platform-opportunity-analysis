@@ -2,6 +2,7 @@ import sys
 import os
 import json
 import hashlib
+import time
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 if current_dir not in sys.path:
@@ -40,6 +41,8 @@ class MarketMatrixRAG:
       - Automatic context enrichment with live store state
     """
     def __init__(self):
+        self._portfolio_cache = None
+        self._portfolio_cache_time = 0
         self._sync_policies_to_vector()
 
     def _sync_policies_to_vector(self):
@@ -66,6 +69,8 @@ class MarketMatrixRAG:
 
     def refresh(self):
         """Call after policies change to re-sync the vector store."""
+        self._portfolio_cache = None
+        self._portfolio_cache_time = 0
         self._sync_policies_to_vector()
 
     def get_relevant_context(self, incident_type: str, platform: str, sku_id: str = None):
@@ -153,6 +158,10 @@ class MarketMatrixRAG:
 
     def get_portfolio_brief(self):
         """Returns a brief overview of the full product portfolio for strategic context."""
+        current_time = time.time()
+        if self._portfolio_cache and (current_time - self._portfolio_cache_time) < 10:
+            return self._portfolio_cache
+
         skus = get_all_skus()
         if not skus:
             return "No SKU data available."
@@ -164,4 +173,7 @@ class MarketMatrixRAG:
                 gap_pct = round(((s["price"] - comp_price) / comp_price) * 100, 1)
                 gap = f" | Comp Gap: {gap_pct:+.1f}%"
             lines.append(f"  [{s['sku_id']}] {s['name']} — ¥{s['price']} | {s['inventory']}u | {s['market_share']}% share{gap}")
-        return "\n".join(lines)
+
+        self._portfolio_cache = "\n".join(lines)
+        self._portfolio_cache_time = current_time
+        return self._portfolio_cache

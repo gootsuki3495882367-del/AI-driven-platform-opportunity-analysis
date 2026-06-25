@@ -186,16 +186,34 @@ async def stream_stats(request: Request, sku_id: str = "SKU_001"):
                 comp_price = state.get("competitor_price", price)
                 comp_gap = round(((price - comp_price) / comp_price) * 100, 1) if comp_price else 0
 
+                # Calculate marketShare dynamically based on comp_gap
+                base_market_share = state.get("market_share", 18.5)
+                dynamic_market_share = round(base_market_share - (comp_gap * 0.5) + jitter, 2)
+                dynamic_market_share = max(0.0, min(100.0, dynamic_market_share))
+
                 current_stats = {
                     "sales": round(sales, 2),
-                    "marketShare": round(state.get("market_share", 18.5) + jitter, 2),
+                    "marketShare": dynamic_market_share,
                     "competitorGap": comp_gap,
                     "sentiment": 92,
                     "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
                     "price": price,
                     "inventory": inventory,
                     "sku_id": sku_id,
-                    "sku_name": state.get("name", sku_id)
+                    "sku_name": state.get("name", sku_id),
+                    "segmentation": [
+                        {"name": "Loyalists", "value": round(45 + comp_gap * 0.2, 1), "color": "#00843d"},
+                        {"name": "Discount Seekers", "value": round(30 - comp_gap * 0.5, 1), "color": "#ffb81c"},
+                        {"name": "Occasional", "value": 15, "color": "#64748b"},
+                        {"name": "New Adopters", "value": round(10 + comp_gap * 0.3, 1), "color": "#10b981"}
+                    ],
+                    "matrixData": [
+                        { "subject": "Price", "A": round(max(0, min(100, 80 - comp_gap))), "B": 70, "fullMark": 100 },
+                        { "subject": "Inventory", "A": round(min(100, inventory)), "B": 85, "fullMark": 100 },
+                        { "subject": "Trend", "A": 60, "B": 50, "fullMark": 100 },
+                        { "subject": "Competitor", "A": round(max(0, min(100, 50 + comp_gap))), "B": 60, "fullMark": 100 },
+                        { "subject": "Sentiment", "A": 75, "B": 80, "fullMark": 100 },
+                    ]
                 }
 
             yield f"data: {json.dumps(current_stats)}\n\n"
@@ -299,16 +317,35 @@ async def get_stats(sku_id: str = "SKU_001"):
         }
     comp_price = state.get("competitor_price", state.get("price", 0))
     comp_gap = round(((state["price"] - comp_price) / comp_price) * 100, 1) if comp_price else 0
+
+    # Calculate marketShare dynamically based on comp_gap
+    base_market_share = state.get("market_share", 18.5)
+    dynamic_market_share = round(base_market_share - (comp_gap * 0.5), 2)
+    dynamic_market_share = max(0.0, min(100.0, dynamic_market_share))
+
     return {
         "sales": round(state["price"] * state["inventory"] * 100, 2),
-        "marketShare": state.get("market_share", 18.5),
+        "marketShare": dynamic_market_share,
         "competitorGap": comp_gap,
         "sentiment": 92,
         "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
         "price": state.get("price"),
         "inventory": state.get("inventory"),
         "sku_id": sku_id,
-        "sku_name": state.get("name", sku_id)
+        "sku_name": state.get("name", sku_id),
+        "segmentation": [
+            {"name": "Loyalists", "value": round(45 + comp_gap * 0.2, 1), "color": "#00843d"},
+            {"name": "Discount Seekers", "value": round(30 - comp_gap * 0.5, 1), "color": "#ffb81c"},
+            {"name": "Occasional", "value": 15, "color": "#64748b"},
+            {"name": "New Adopters", "value": round(10 + comp_gap * 0.3, 1), "color": "#10b981"}
+        ],
+        "matrixData": [
+            { "subject": "Price", "A": round(max(0, min(100, 80 - comp_gap))), "B": 70, "fullMark": 100 },
+            { "subject": "Inventory", "A": round(min(100, state.get("inventory", 90))), "B": 85, "fullMark": 100 },
+            { "subject": "Trend", "A": 60, "B": 50, "fullMark": 100 },
+            { "subject": "Competitor", "A": round(max(0, min(100, 50 + comp_gap))), "B": 60, "fullMark": 100 },
+            { "subject": "Sentiment", "A": 75, "B": 80, "fullMark": 100 },
+        ]
     }
 
 
@@ -418,12 +455,13 @@ async def analyze_incident(req: AnalysisRequest):
 1. 用中文回答，引用相关策略约束
 2. 提及涉及的产品 SKU: {req.sku_id}
 3. 不要直接输出原始字段名
+4. 必须提供正好 3 个策略推荐
 
 请以 JSON 格式输出：
 {{
     "text": "简短摘要（引用策略约束）",
     "details": [{{"label": "指标名称", "value": "数值"}}],
-    "solutions": [{{"id": "S1", "title": "方案名称", "desc": "方案描述", "pros": "优势", "cons": "风险"}}]
+    "solutions": [{{"id": "S1", "title": "方案名称", "desc": "方案描述", "pros": "优势", "cons": "风险", "new_price": 19.99, "new_inventory": 100}}]
 }}"""
     else:
         system_prompt = f"""You are the CP Intelligence Agent.
@@ -434,12 +472,13 @@ Rules:
 1. Cite relevant constraints in your analysis
 2. Include SKU ID ({req.sku_id}) in context
 3. Never output raw field names (Dimension_Price etc), use natural descriptions
+4. MUST provide exactly 3 strategic recommendations
 
 Output JSON format:
 {{
     "text": "Brief summary citing constraints",
     "details": [{{"label": "Label", "value": "Value"}}],
-    "solutions": [{{"id": "S1", "title": "Title", "desc": "Description citing rules", "pros": "Pros", "cons": "Cons"}}]
+    "solutions": [{{"id": "S1", "title": "Title", "desc": "Description citing rules", "pros": "Pros", "cons": "Cons", "new_price": 19.99, "new_inventory": 100}}]
 }}"""
 
     user_prompt = f"Incident Detected: {json.dumps(req.incident)}"
