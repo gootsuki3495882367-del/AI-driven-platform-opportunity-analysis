@@ -1,5 +1,6 @@
 import sys
 import os
+import time
 import json
 import hashlib
 
@@ -41,6 +42,8 @@ class MarketMatrixRAG:
     """
     def __init__(self):
         self._sync_policies_to_vector()
+        self._portfolio_cache = None
+        self._portfolio_cache_time = 0
 
     def _sync_policies_to_vector(self):
         """Syncs DB policies into the vector store for semantic search."""
@@ -67,6 +70,7 @@ class MarketMatrixRAG:
     def refresh(self):
         """Call after policies change to re-sync the vector store."""
         self._sync_policies_to_vector()
+        self._portfolio_cache = None
 
     def get_relevant_context(self, incident_type: str, platform: str, sku_id: str = None):
         """
@@ -125,7 +129,10 @@ class MarketMatrixRAG:
         if comp_price:
             gap = round(((state["price"] - comp_price) / comp_price) * 100, 1)
             lines.append(f"  Competitor Price: ¥{comp_price} (Gap: {gap:+.1f}%)")
-        return "\n".join(lines)
+        result = "\n".join(lines)
+        self._portfolio_cache = result
+        self._portfolio_cache_time = time.time()
+        return result
 
     def analyze(self, alert_data):
         """Full analysis pipeline: retrieves policy context + live state."""
@@ -153,6 +160,9 @@ class MarketMatrixRAG:
 
     def get_portfolio_brief(self):
         """Returns a brief overview of the full product portfolio for strategic context."""
+        if self._portfolio_cache and (time.time() - self._portfolio_cache_time < 10):
+            return self._portfolio_cache
+
         skus = get_all_skus()
         if not skus:
             return "No SKU data available."
@@ -164,4 +174,7 @@ class MarketMatrixRAG:
                 gap_pct = round(((s["price"] - comp_price) / comp_price) * 100, 1)
                 gap = f" | Comp Gap: {gap_pct:+.1f}%"
             lines.append(f"  [{s['sku_id']}] {s['name']} — ¥{s['price']} | {s['inventory']}u | {s['market_share']}% share{gap}")
-        return "\n".join(lines)
+        result = "\n".join(lines)
+        self._portfolio_cache = result
+        self._portfolio_cache_time = time.time()
+        return result

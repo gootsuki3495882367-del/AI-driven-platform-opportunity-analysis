@@ -299,9 +299,12 @@ async def get_stats(sku_id: str = "SKU_001"):
         }
     comp_price = state.get("competitor_price", state.get("price", 0))
     comp_gap = round(((state["price"] - comp_price) / comp_price) * 100, 1) if comp_price else 0
+    base_share = state.get("market_share", 18.5)
+    simulated_share = max(0, min(100, base_share - (comp_gap * 0.5)))
+
     return {
         "sales": round(state["price"] * state["inventory"] * 100, 2),
-        "marketShare": state.get("market_share", 18.5),
+        "marketShare": round(simulated_share, 2),
         "competitorGap": comp_gap,
         "sentiment": 92,
         "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
