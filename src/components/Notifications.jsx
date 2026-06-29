@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Bell, ShieldCheck, AlertTriangle, Zap, CheckCircle2 } from 'lucide-react';
 
-const Notifications = ({ lang }) => {
+const Notifications = ({ lang, latestAlert }) => {
   const [logs, setLogs] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
 
@@ -48,9 +48,14 @@ const Notifications = ({ lang }) => {
       }
     };
     fetchLogs();
-    const interval = setInterval(fetchLogs, 10000);
-    return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (latestAlert) {
+      const timer = setTimeout(fetchLogs, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [latestAlert]);
 
   return (
     <div className="notifications-dropdown-container">
