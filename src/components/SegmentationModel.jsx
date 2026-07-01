@@ -2,7 +2,7 @@ import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Users, Target, UserPlus } from 'lucide-react';
 
-const SegmentationModel = ({ lang }) => {
+const SegmentationModel = ({ lang, stats }) => {
   const t = {
     en: {
       title: "CONSUMER SEGMENTATION MODEL",
@@ -28,11 +28,30 @@ const SegmentationModel = ({ lang }) => {
     }
   }[lang || 'en'];
 
+  // Calculate dynamic segments based on stats (marketShare and competitorGap)
+  // Higher market share increases loyalists, lower competitor gap (cheaper than competitor) increases discount seekers
+  const baseShare = stats?.marketShare || 18.5;
+  const gap = stats?.competitorGap || 0;
+
+  let loyal = 35 + (baseShare * 0.5);
+  let discount = 25 - (gap * 0.8);
+
+  // Normalize
+  let remainder = 100 - loyal - discount;
+  let occasional = remainder * 0.6;
+  let newAdopters = remainder * 0.4;
+
+  // Safety checks
+  loyal = Math.max(10, Math.min(60, loyal));
+  discount = Math.max(10, Math.min(50, discount));
+  occasional = Math.max(5, occasional);
+  newAdopters = Math.max(5, newAdopters);
+
   const data = [
-    { name: t.loyal, value: 45, color: '#00843d' },
-    { name: t.discount, value: 30, color: '#ffb81c' },
-    { name: t.occasional, value: 15, color: '#64748b' },
-    { name: t.new, value: 10, color: '#10b981' }
+    { name: t.loyal, value: Math.round(loyal), color: '#00843d' },
+    { name: t.discount, value: Math.round(discount), color: '#ffb81c' },
+    { name: t.occasional, value: Math.round(occasional), color: '#64748b' },
+    { name: t.new, value: Math.round(newAdopters), color: '#10b981' }
   ];
 
   return (

@@ -130,6 +130,16 @@ class ActionExecutor:
 
         # Step 7: Log to executed_actions
         estimated_impact = "Recovery expected within 4 hours"
+
+        # Calculate a dynamic recovery time based on price change
+        current_price = get_store_state(sku_id).get("price", 0) if get_store_state(sku_id) else 0
+        new_price = strategy_details.get("new_price")
+        if current_price and new_price:
+            change_pct = abs((new_price - current_price) / current_price) * 100
+            # Higher change takes longer to recover
+            hours = max(1, int(change_pct * 0.8))
+            estimated_impact = f"Recovery expected within {hours} hours"
+
         log_executed_action(strategy_id, api_payload["action"], strategy_details, estimated_impact, sku_id=sku_id)
 
         return {

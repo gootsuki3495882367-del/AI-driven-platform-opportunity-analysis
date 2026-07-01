@@ -299,9 +299,15 @@ async def get_stats(sku_id: str = "SKU_001"):
         }
     comp_price = state.get("competitor_price", state.get("price", 0))
     comp_gap = round(((state["price"] - comp_price) / comp_price) * 100, 1) if comp_price else 0
+
+    # Calculate marketShare dynamically based on competitorGap
+    base_market_share = state.get("base_share", state.get("market_share", 18.5))
+    market_share = base_market_share - (comp_gap * 0.15)
+    market_share = round(max(0.0, market_share), 1)
+
     return {
         "sales": round(state["price"] * state["inventory"] * 100, 2),
-        "marketShare": state.get("market_share", 18.5),
+        "marketShare": market_share,
         "competitorGap": comp_gap,
         "sentiment": 92,
         "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
@@ -418,12 +424,14 @@ async def analyze_incident(req: AnalysisRequest):
 1. 用中文回答，引用相关策略约束
 2. 提及涉及的产品 SKU: {req.sku_id}
 3. 不要直接输出原始字段名
+4. 必须输出正好 3 个策略推荐
+5. 在每个方案中显式包含 new_price 和 new_inventory 字段
 
 请以 JSON 格式输出：
 {{
     "text": "简短摘要（引用策略约束）",
     "details": [{{"label": "指标名称", "value": "数值"}}],
-    "solutions": [{{"id": "S1", "title": "方案名称", "desc": "方案描述", "pros": "优势", "cons": "风险"}}]
+    "solutions": [{{"id": "S1", "title": "方案名称", "desc": "方案描述", "pros": "优势", "cons": "风险", "new_price": 19.99, "new_inventory": 100}}]
 }}"""
     else:
         system_prompt = f"""You are the CP Intelligence Agent.
@@ -434,12 +442,14 @@ Rules:
 1. Cite relevant constraints in your analysis
 2. Include SKU ID ({req.sku_id}) in context
 3. Never output raw field names (Dimension_Price etc), use natural descriptions
+4. Must output EXACTLY 3 strategic recommendations
+5. Explicitly include new_price and new_inventory fields in each solution
 
 Output JSON format:
 {{
     "text": "Brief summary citing constraints",
     "details": [{{"label": "Label", "value": "Value"}}],
-    "solutions": [{{"id": "S1", "title": "Title", "desc": "Description citing rules", "pros": "Pros", "cons": "Cons"}}]
+    "solutions": [{{"id": "S1", "title": "Title", "desc": "Description citing rules", "pros": "Pros", "cons": "Cons", "new_price": 19.99, "new_inventory": 100}}]
 }}"""
 
     user_prompt = f"Incident Detected: {json.dumps(req.incident)}"
