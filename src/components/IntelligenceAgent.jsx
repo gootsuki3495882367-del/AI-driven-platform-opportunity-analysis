@@ -43,18 +43,28 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
       if (activeAlert) {
         setIsAnalyzing(true);
         try {
-          const response = await fetch('http://localhost:8000/analyze_incident', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              model: selectedModel,
-              incident: activeAlert,
-              lang: lang,
-              auto_pilot: autoPilot,
-              trust_threshold: trustThreshold
-            })
-          });
-          const data = await response.json();
+          let data;
+
+          // Check if we already have pre-computed suggestions from the background worker
+          if (activeAlert.suggestions) {
+            console.log("Using pre-computed AI suggestions from database");
+            data = activeAlert.suggestions;
+            // Add a small artificial delay so it doesn't feel instantaneous to the user
+            await new Promise(resolve => setTimeout(resolve, 500));
+          } else {
+            const response = await fetch('http://localhost:8000/analyze_incident', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model: selectedModel,
+                incident: activeAlert,
+                lang: lang,
+                auto_pilot: autoPilot,
+                trust_threshold: trustThreshold
+              })
+            });
+            data = await response.json();
+          }
 
           const newMsg = {
             id: Date.now(), 
@@ -100,12 +110,16 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
   const handleExecuteSolution = async (solution) => {
     setIsAnalyzing(true);
     try {
+      const strategyDetails = { title: solution.title };
+      if (solution.new_price) strategyDetails.new_price = solution.new_price;
+      if (solution.new_inventory) strategyDetails.new_inventory = solution.new_inventory;
+
       const response = await fetch('http://localhost:8000/execute_action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           strategy_id: solution.id || 'MANUAL', 
-          strategy_details: { title: solution.title },
+          strategy_details: strategyDetails,
           lang: lang 
         })
       });
