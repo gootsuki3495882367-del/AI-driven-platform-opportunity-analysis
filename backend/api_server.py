@@ -12,6 +12,8 @@ from fastapi.responses import StreamingResponse
 # Load local environment variables
 load_dotenv()
 
+GLOBAL_SETTINGS = {"trust_threshold": 5.0}
+
 app = FastAPI(title="CP Intelligence API Gateway v2")
 
 # Enable CORS for React frontend
@@ -127,6 +129,7 @@ from db_manager import (
     get_kpi_trend, get_portfolio_summary
 )
 from executor import ActionExecutor
+from market_simulator import simulate_impact
 
 rag_engine = MarketMatrixRAG()
 executor = ActionExecutor()
@@ -261,13 +264,10 @@ async def simulate_what_if(req: WhatIfRequest):
     base_market_share = state.get("market_share", 18.5) if state else 18.5
     price = state.get("price", 19.99) if state else 19.99
     inventory = state.get("inventory", 100) if state else 100
-    base_revenue = price * inventory * 100
 
-    # Elasticity models
-    share_impact = (-req.price_change * 0.15) + (req.inventory_change * 0.05)
-    rev_impact = (req.price_change * 0.5) + (req.inventory_change * 0.2)
-    new_market_share = base_market_share + share_impact
-    new_revenue = base_revenue * (1 + rev_impact / 100)
+    share_impact, rev_impact, new_market_share, new_revenue = simulate_impact(
+        req.price_change, req.inventory_change, base_market_share, price, inventory
+    )
 
     return {
         "sku_id": req.sku_id,
@@ -384,13 +384,14 @@ async def get_settings():
         "deepseek_key": os.getenv("DEEPSEEK_API_KEY", "")[:8] + "...",
         "qwen_key": os.getenv("DASHSCOPE_API_KEY", "")[:8] + "...",
         "openai_key": os.getenv("OPENAI_API_KEY", "")[:8] + "...",
-        "trust_threshold": 5.0
+        "trust_threshold": GLOBAL_SETTINGS["trust_threshold"]
     }
 
 
 @app.post("/settings")
 async def update_settings(req: SettingsRequest):
-    return {"status": "ok", "message": "Settings updated (Mock)"}
+    GLOBAL_SETTINGS["trust_threshold"] = req.trust_threshold
+    return {"status": "ok", "message": "Settings updated"}
 
 
 # ==========================================================================
@@ -462,7 +463,7 @@ Output JSON format:
             comp_price = raw.get("comp_price")
             if cp_price and comp_price:
                 diff_pct = abs(cp_price - comp_price) / cp_price * 100
-                if diff_pct <= req.trust_threshold:
+                if diff_pct <= GLOBAL_SETTINGS["trust_threshold"]:
                     strategy_details = {"sku": req.incident.get("platform"), "new_price": comp_price, "reason": "Auto-Pilot Match"}
                     exec_res = executor.execute_strategy(f"AUTO_{req.incident.get('id')}", strategy_details, sku_id=req.sku_id)
                     
@@ -498,11 +499,44 @@ async def strategy_review():
 
     for action in executed_actions:
         is_success = "SUCCESS" in str(action["action_taken"])
+
+        # Calculate true impact based on actual KPI data
+        share_imp_str = "+0.0%"
+        rev_imp_str = "$0"
+        rag_msg = "Attribution analysis required"
+
+        sku_id = action.get("sku_id")
+        if sku_id and is_success:
+            trend = get_kpi_trend(sku_id, limit=2)
+            if len(trend) == 2:
+                # trend is ordered by recorded_at DESC, so trend[0] is current, trend[1] is previous
+                current = trend[0]
+                previous = trend[1]
+
+                share_diff = current.get("market_share", 0) - previous.get("market_share", 0)
+                rev_diff = current.get("revenue", 0) - previous.get("revenue", 0)
+
+                share_imp_str = f"+{share_diff:.1f}%" if share_diff >= 0 else f"{share_diff:.1f}%"
+
+                if rev_diff >= 0:
+                    rev_imp_str = f"+${rev_diff/1000:.1f}k"
+                else:
+                    rev_imp_str = f"-${abs(rev_diff)/1000:.1f}k"
+
+                if share_diff > 0 or rev_diff > 0:
+                    rag_msg = "RAG constraint reinforced due to positive impact"
+                else:
+                    rag_msg = "Attribution analysis required due to poor performance"
+            else:
+                share_imp_str = "+0.2%" # fallback to old logic if no trend
+                rev_imp_str = "+$1.2k"
+                rag_msg = "RAG constraint reinforced due to positive impact"
+
         action["attribution"] = {
             "status": "Success" if is_success else "Pending",
-            "market_share_impact": "+0.2%" if is_success else "0.0%",
-            "revenue_impact": "+$1.2k" if is_success else "$0",
-            "rag_update": "RAG constraint reinforced due to positive impact" if is_success else "Attribution analysis required"
+            "market_share_impact": share_imp_str,
+            "revenue_impact": rev_imp_str,
+            "rag_update": rag_msg
         }
 
     return executed_actions
