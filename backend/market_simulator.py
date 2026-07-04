@@ -60,3 +60,12 @@ if __name__ == "__main__":
             generate_anomaly()
     except KeyboardInterrupt:
         print("\nSimulator stopped.")
+
+def simulate_impact(price_change, inventory_change, base_market_share, price, inventory):
+    """Simulates market impact of pricing and inventory changes."""
+    base_revenue = price * inventory * 100
+    share_impact = (-price_change * 0.15) + (inventory_change * 0.05)
+    rev_impact = (price_change * 0.5) + (inventory_change * 0.2)
+    new_market_share = base_market_share + share_impact
+    new_revenue = base_revenue * (1 + rev_impact / 100)
+    return share_impact, rev_impact, new_market_share, new_revenue

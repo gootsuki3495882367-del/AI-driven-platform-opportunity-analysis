@@ -4,7 +4,7 @@ import { AlertCircle, TrendingUp, Activity, Zap, ShoppingCart, List, Map } from 
 import IntelligenceRadar from './IntelligenceRadar';
 
 const DetectionStation = ({ stats, alerts, onTriggerAnomaly, lang, onExecuteSuccess }) => {
-  const [viewMode, setViewMode] = useState('feed'); // 'feed' or 'radar'
+  const [viewMode, setViewMode] = useState('radar'); // 'feed' or 'radar'
 
   const [data, setData] = useState(() => {
     return Array.from({ length: 15 }).map((_, i) => ({
