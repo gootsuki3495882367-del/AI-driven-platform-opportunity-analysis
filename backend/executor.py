@@ -119,6 +119,21 @@ class ActionExecutor:
         print(f"  Sending Secure Payload to Mock ERP...")
         time.sleep(0.3)  # Reduced from 1s for better UX
 
+        # Dynamic impact estimation based on price change
+        estimated_impact = "Recovery expected within 4 hours"
+        state = get_store_state(sku_id)
+        if state and "new_price" in strategy_details:
+            old_price = state.get("price", 0)
+            new_price = strategy_details["new_price"]
+            if old_price > 0:
+                change_pct = abs((new_price - old_price) / old_price) * 100
+                if change_pct > 10:
+                    estimated_impact = "Recovery expected within 24 hours"
+                elif change_pct > 5:
+                    estimated_impact = "Recovery expected within 12 hours"
+                else:
+                    estimated_impact = "Recovery expected within 4 hours"
+
         # Step 5: Apply changes to DB
         if "new_price" in strategy_details:
             update_store_state(sku_id, price=strategy_details["new_price"])
@@ -129,7 +144,6 @@ class ActionExecutor:
         record_kpi_snapshot(sku_id)
 
         # Step 7: Log to executed_actions
-        estimated_impact = "Recovery expected within 4 hours"
         log_executed_action(strategy_id, api_payload["action"], strategy_details, estimated_impact, sku_id=sku_id)
 
         return {

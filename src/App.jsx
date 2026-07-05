@@ -57,15 +57,18 @@ function App() {
   useEffect(() => {
     fetchStats();
     fetchHistory();
-    const interval = setInterval(() => {
-      fetchHistory();
-    }, 5000); // Poll history every 5 seconds
+
+    // Poll stats periodically (e.g., every 5 seconds)
+    const statsInterval = setInterval(() => {
+      fetchStats();
+    }, 5000);
 
     const sseIncidents = new EventSource('http://localhost:8000/stream_incidents');
     sseIncidents.onmessage = (e) => {
       try {
         const data = JSON.parse(e.data);
         triggerAnomaly(data);
+        fetchHistory(); // Fetch history immediately when a new incident arrives
       } catch (err) {
         console.error("SSE incidents parse error", err);
       }
@@ -84,7 +87,7 @@ function App() {
     return () => {
       sseIncidents.close();
       sseStats.close();
-      clearInterval(interval);
+      clearInterval(statsInterval);
     };
   }, []);
 
@@ -167,7 +170,7 @@ function App() {
                 lang={lang}
                 onExecuteSuccess={fetchStats}
               />
-              <OpportunityMatrix activeAlert={activeAlert} lang={lang} />
+              <OpportunityMatrix activeAlert={activeAlert} lang={lang} stats={stats} />
               <WhatIfSimulator lang={lang} onExecuteSuccess={fetchStats} />
             </div>
             <div className="station-column">
@@ -179,7 +182,7 @@ function App() {
                 trustThreshold={trustThreshold}
                 onExecuteSuccess={fetchStats}
               />
-              <SegmentationModel lang={lang} />
+              <SegmentationModel lang={lang} stats={stats} />
             </div>
           </div>
         )}

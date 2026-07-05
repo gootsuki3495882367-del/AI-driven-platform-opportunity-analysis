@@ -2,7 +2,7 @@ import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Users, Target, UserPlus } from 'lucide-react';
 
-const SegmentationModel = ({ lang }) => {
+const SegmentationModel = ({ lang, stats }) => {
   const t = {
     en: {
       title: "CONSUMER SEGMENTATION MODEL",
@@ -28,11 +28,14 @@ const SegmentationModel = ({ lang }) => {
     }
   }[lang || 'en'];
 
+  // Base values adjusted by market share dynamically
+  const marketFactor = stats && stats.marketShare ? (stats.marketShare / 18.5) : 1.0;
+
   const data = [
-    { name: t.loyal, value: 45, color: '#00843d' },
-    { name: t.discount, value: 30, color: '#ffb81c' },
-    { name: t.occasional, value: 15, color: '#64748b' },
-    { name: t.new, value: 10, color: '#10b981' }
+    { name: t.loyal, value: Math.min(60, Math.round(45 * marketFactor)), color: '#00843d' },
+    { name: t.discount, value: Math.min(50, Math.round(30 * (2 - marketFactor))), color: '#ffb81c' },
+    { name: t.occasional, value: Math.max(5, Math.round(15 * marketFactor)), color: '#64748b' },
+    { name: t.new, value: Math.max(5, Math.round(10 * marketFactor)), color: '#10b981' }
   ];
 
   return (
