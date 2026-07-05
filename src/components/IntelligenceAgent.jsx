@@ -42,6 +42,32 @@ const IntelligenceAgent = ({ activeAlert, setActiveAlert, lang, autoPilot, trust
     const analyzeAlert = async () => {
       if (activeAlert) {
         setIsAnalyzing(true);
+
+        // Immediately render pre-computed AI suggestions if they are present
+        if (activeAlert.suggestions) {
+          let parsedSuggestions = activeAlert.suggestions;
+          if (typeof parsedSuggestions === 'string') {
+              try {
+                  parsedSuggestions = JSON.parse(parsedSuggestions);
+              } catch (e) {
+                  console.error("Failed to parse pre-computed suggestions", e);
+              }
+          }
+
+          if (parsedSuggestions && parsedSuggestions.text) {
+              const newMsg = {
+                id: Date.now(),
+                role: 'assistant',
+                text: parsedSuggestions.text,
+                details: parsedSuggestions.details || [],
+                solutions: parsedSuggestions.solutions || []
+              };
+              setMessages(prev => [...prev, newMsg]);
+              setIsAnalyzing(false);
+              return;
+          }
+        }
+
         try {
           const response = await fetch('http://localhost:8000/analyze_incident', {
             method: 'POST',
