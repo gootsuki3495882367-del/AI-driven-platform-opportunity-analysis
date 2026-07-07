@@ -58,14 +58,15 @@ function App() {
     fetchStats();
     fetchHistory();
     const interval = setInterval(() => {
-      fetchHistory();
-    }, 5000); // Poll history every 5 seconds
+      fetchStats();
+    }, 5000); // Poll stats every 5 seconds
 
     const sseIncidents = new EventSource('http://localhost:8000/stream_incidents');
     sseIncidents.onmessage = (e) => {
       try {
         const data = JSON.parse(e.data);
         triggerAnomaly(data);
+        fetchHistory();
       } catch (err) {
         console.error("SSE incidents parse error", err);
       }
@@ -142,7 +143,7 @@ function App() {
           </div>
           <div className="user-profile">
             <div className="header-actions">
-              <Notifications lang={lang} />
+              <Notifications lang={lang} latestAlert={activeAlert} />
               <div className="lang-selector">
                 <button className={`lang-btn ${lang === 'en' ? 'active' : ''}`} onClick={() => setLang('en')}>EN</button>
                 <div className="divider"></div>
