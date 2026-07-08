@@ -164,7 +164,7 @@ async def stream_incidents(request: Request):
 
 
 @app.get("/stream_stats")
-async def stream_stats(request: Request, sku_id: str = "SKU_001"):
+async def stream_stats(request: Request, sku_id: Optional[str] = None):
     """SSE endpoint to stream real-time store state to the frontend."""
     async def event_generator():
         import random
@@ -172,30 +172,41 @@ async def stream_stats(request: Request, sku_id: str = "SKU_001"):
             if await request.is_disconnected():
                 break
 
-            state = get_store_state(sku_id)
-            if not state:
-                current_stats = {
-                    "sales": 42800, "marketShare": 18.5, "competitorGap": -1.2,
-                    "sentiment": 92, "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
-                }
-            else:
-                jitter = random.uniform(-0.1, 0.1)
-                price = state.get("price", 19.99)
-                inventory = state.get("inventory", 100)
-                sales = price * inventory * 100
-                comp_price = state.get("competitor_price", price)
-                comp_gap = round(((price - comp_price) / comp_price) * 100, 1) if comp_price else 0
+            if sku_id:
+                state = get_store_state(sku_id)
+                if not state:
+                    current_stats = {
+                        "sales": 42800, "marketShare": 18.5, "competitorGap": -1.2,
+                        "sentiment": 92, "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
+                    }
+                else:
+                    jitter = random.uniform(-0.1, 0.1)
+                    price = state.get("price", 19.99)
+                    inventory = state.get("inventory", 100)
+                    sales = price * inventory * 100
+                    comp_price = state.get("competitor_price", price)
+                    comp_gap = round(((price - comp_price) / comp_price) * 100, 1) if comp_price else 0
 
+                    current_stats = {
+                        "sales": round(sales, 2),
+                        "marketShare": round(state.get("market_share", 18.5) + jitter, 2),
+                        "competitorGap": comp_gap,
+                        "sentiment": 92,
+                        "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
+                        "price": price,
+                        "inventory": inventory,
+                        "sku_id": sku_id,
+                        "sku_name": state.get("name", sku_id)
+                    }
+            else:
+                summary = get_portfolio_summary()
+                jitter = random.uniform(-0.1, 0.1)
                 current_stats = {
-                    "sales": round(sales, 2),
-                    "marketShare": round(state.get("market_share", 18.5) + jitter, 2),
-                    "competitorGap": comp_gap,
+                    "sales": summary.get("total_portfolio_value", 42800) if summary else 42800,
+                    "marketShare": round(summary.get("avg_market_share", 18.5) + jitter, 2) if summary else 18.5,
+                    "competitorGap": summary.get("avg_price_gap_pct", -1.2) if summary else -1.2,
                     "sentiment": 92,
-                    "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
-                    "price": price,
-                    "inventory": inventory,
-                    "sku_id": sku_id,
-                    "sku_name": state.get("name", sku_id)
+                    "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
                 }
 
             yield f"data: {json.dumps(current_stats)}\n\n"
@@ -290,26 +301,36 @@ async def history(sku_id: Optional[str] = None):
 
 
 @app.get("/stats")
-async def get_stats(sku_id: str = "SKU_001"):
-    state = get_store_state(sku_id)
-    if not state:
+async def get_stats(sku_id: Optional[str] = None):
+    if sku_id:
+        state = get_store_state(sku_id)
+        if not state:
+            return {
+                "sales": 42800, "marketShare": 18.5, "competitorGap": -1.2,
+                "sentiment": 92, "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
+            }
+        comp_price = state.get("competitor_price", state.get("price", 0))
+        comp_gap = round(((state["price"] - comp_price) / comp_price) * 100, 1) if comp_price else 0
         return {
-            "sales": 42800, "marketShare": 18.5, "competitorGap": -1.2,
-            "sentiment": 92, "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
+            "sales": round(state["price"] * state["inventory"] * 100, 2),
+            "marketShare": state.get("market_share", 18.5),
+            "competitorGap": comp_gap,
+            "sentiment": 92,
+            "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
+            "price": state.get("price"),
+            "inventory": state.get("inventory"),
+            "sku_id": sku_id,
+            "sku_name": state.get("name", sku_id)
         }
-    comp_price = state.get("competitor_price", state.get("price", 0))
-    comp_gap = round(((state["price"] - comp_price) / comp_price) * 100, 1) if comp_price else 0
-    return {
-        "sales": round(state["price"] * state["inventory"] * 100, 2),
-        "marketShare": state.get("market_share", 18.5),
-        "competitorGap": comp_gap,
-        "sentiment": 92,
-        "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi'],
-        "price": state.get("price"),
-        "inventory": state.get("inventory"),
-        "sku_id": sku_id,
-        "sku_name": state.get("name", sku_id)
-    }
+    else:
+        summary = get_portfolio_summary()
+        return {
+            "sales": summary.get("total_portfolio_value", 42800) if summary else 42800,
+            "marketShare": summary.get("avg_market_share", 18.5) if summary else 18.5,
+            "competitorGap": summary.get("avg_price_gap_pct", -1.2) if summary else -1.2,
+            "sentiment": 92,
+            "activePlatforms": ['Freshippo', 'Dingdong', 'Metro', 'Aldi']
+        }
 
 
 @app.get("/kpi_trend/{sku_id}")
@@ -423,8 +444,11 @@ async def analyze_incident(req: AnalysisRequest):
 {{
     "text": "简短摘要（引用策略约束）",
     "details": [{{"label": "指标名称", "value": "数值"}}],
-    "solutions": [{{"id": "S1", "title": "方案名称", "desc": "方案描述", "pros": "优势", "cons": "风险"}}]
-}}"""
+    "solutions": [
+        {{"id": "S1", "title": "方案名称", "desc": "方案描述", "pros": "优势", "cons": "风险", "new_price": 19.99, "new_inventory": 100}}
+    ]
+}}
+要求输出恰好 3 个建议执行方案（solutions 数组长度必须为 3）。"""
     else:
         system_prompt = f"""You are the CP Intelligence Agent.
 Analyze market incidents using these STRATEGIC CONSTRAINTS:
@@ -434,12 +458,15 @@ Rules:
 1. Cite relevant constraints in your analysis
 2. Include SKU ID ({req.sku_id}) in context
 3. Never output raw field names (Dimension_Price etc), use natural descriptions
+4. Generate exactly 3 strategic recommendations.
 
 Output JSON format:
 {{
     "text": "Brief summary citing constraints",
     "details": [{{"label": "Label", "value": "Value"}}],
-    "solutions": [{{"id": "S1", "title": "Title", "desc": "Description citing rules", "pros": "Pros", "cons": "Cons"}}]
+    "solutions": [
+        {{"id": "S1", "title": "Title", "desc": "Description citing rules", "pros": "Pros", "cons": "Cons", "new_price": 19.99, "new_inventory": 100}}
+    ]
 }}"""
 
     user_prompt = f"Incident Detected: {json.dumps(req.incident)}"

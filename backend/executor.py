@@ -100,6 +100,9 @@ class ActionExecutor:
                 "message": "No changes applied. Review warnings above."
             }
 
+        # Fetch initial state for dynamic estimations
+        state = get_store_state(sku_id)
+
         # Step 2: Take KPI snapshot BEFORE execution
         record_kpi_snapshot(sku_id)
 
@@ -130,6 +133,20 @@ class ActionExecutor:
 
         # Step 7: Log to executed_actions
         estimated_impact = "Recovery expected within 4 hours"
+
+        # Calculate dynamic estimated recovery time based on price/inventory changes
+        if state:
+            current_price = state.get("price", 0)
+            new_price = strategy_details.get("new_price")
+            if current_price > 0 and new_price:
+                change_pct = abs((new_price - current_price) / current_price) * 100
+                if change_pct < 5.0:
+                    estimated_impact = "Recovery expected within 2 hours"
+                else:
+                    estimated_impact = "Recovery expected within 6 hours"
+            elif "new_inventory" in strategy_details:
+                estimated_impact = "Recovery expected within 3 hours"
+
         log_executed_action(strategy_id, api_payload["action"], strategy_details, estimated_impact, sku_id=sku_id)
 
         return {
